@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Coordinador — Trimarine Chain</title>
+  <link rel="stylesheet" href="shared.css"/>
+  <style>
+    .pen-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 1.5rem; }
+    .pen-card { background: #fff; border: 1px solid #e5e4de; border-radius: 10px; padding: 12px; text-align: center; }
+    .pen-name { font-size: 11px; color: #888780; margin-bottom: 4px; }
+    .pen-count { font-size: 20px; font-weight: 500; color: #A32D2D; }
+    .companies-charts { display: flex; flex-direction: column; gap: 12px; margin-bottom: 1.5rem; }
+    /* Empresa con stock */
+    .company-row { display:grid; grid-template-columns:180px 1fr 160px; gap:16px; align-items:center; background:#fff; border:1px solid #e5e4de; border-radius:12px; padding:14px 16px; }
+    /* Empresa sin stock (Yichang Comercial) */
+    .company-row-nostock { display:flex; align-items:center; gap:16px; background:#fff; border:1px solid #e5e4de; border-radius:12px; padding:14px 16px; }
+    .company-row-name { font-size:14px; font-weight:500; }
+    .company-row-stocks { display:flex; gap:8px; flex-wrap:wrap; }
+    .stock-pill { display:flex; flex-direction:column; align-items:center; background:#f5f5f3; border-radius:8px; padding:6px 10px; min-width:58px; }
+    .stock-pill-label { font-size:10px; color:#888780; margin-bottom:2px; }
+    .stock-pill-val { font-size:15px; font-weight:500; }
+    .stock-pill-val.ok { color:#0F6E56; }
+    .stock-pill-val.low { color:#BA7517; }
+    .stock-pill-val.empty { color:#A32D2D; }
+    .mini-donut { width:120px; height:120px; flex-shrink:0; }
+    @media (max-width:700px) { .pen-grid { grid-template-columns:repeat(2,1fr); } .company-row { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:14px;">
+    <img src="LOGO.png" style="height:40px;width:auto;" alt="CETLOG"/>
+    <div>
+      <div class="topbar-title">🎯 Coordinador — Trimarine Supply Chain</div>
+      <div class="topbar-sub">Simulación cadena de suministros</div>
+    </div>
+  </div>
+  <span id="connStatus" style="font-size:12px;color:#888780;">Conectando...</span>
+</div>
+
+<div class="page">
+
+  <p class="section-title">Penalizaciones por empresa</p>
+  <div class="pen-grid" id="penGrid"></div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('stocks')">Stocks (gráficos)</button>
+    <button class="tab" onclick="switchTab('historial')">Historial global</button>
+    <button class="tab" onclick="switchTab('penhistorial')">Historial penalizaciones</button>
+  </div>
+
+  <div class="tab-content active" id="tab-stocks">
+    <div class="companies-charts" id="chartsGrid"></div>
+  </div>
+
+  <div class="tab-content" id="tab-historial">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Hora</th><th>Empresa</th><th>Tipo</th><th>Producto</th><th>Cantidad</th><th>Dirección</th><th>Notas</th></tr></thead>
+        <tbody id="historialBody"><tr><td colspan="7" style="text-align:center;padding:2rem;color:#b4b2a9;">Sin movimientos.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-penhistorial">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Hora</th><th>Empresa</th><th>Motivo</th><th>Detalle</th></tr></thead>
+        <tbody id="penHistorialBody"><tr><td colspan="4" style="text-align:center;padding:2rem;color:#b4b2a9;">Sin penalizaciones.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script src="shared-ui.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js";
+import { getFirestore, collection, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
+
+const CFG={apiKey:"AIzaSyBPl8fbal3PwpfZuitFVRDGRwuVmhhA6Ww",authDomain:"cadena-de-suministros-1d554.firebaseapp.com",projectId:"cadena-de-suministros-1d554",storageBucket:"cadena-de-suministros-1d554.firebasestorage.app",messagingSenderId:"154153617557",appId:"1:154153617557:web:0a58532b2008c9d09df39c"};
+const app=initializeApp(CFG); const db=getFirestore(app);
+
+// Solo estos 3 tienen stock y gráfico
+const STOCK_COS = {
+  TRIMARINE:  { label:"🏭 TRIMARINE",     limit:null, init:{"Caja Roja":72,"Caja Azul":128,"Caja Rosada":80,"Caja Blanca":80,"Caja Amarilla":96} },
+  YICHANG_CD: { label:"🏬 YICHANG CD",    limit:150,  init:{"Caja Roja":16,"Caja Azul":8,"Caja Rosada":24,"Caja Blanca":32,"Caja Amarilla":24} },
+  KARINA_SAC: { label:"🏪 KARINA S.A.C.", limit:100,  init:{"Caja Roja":8,"Caja Azul":4,"Caja Rosada":12,"Caja Blanca":16,"Caja Amarilla":32} },
+};
+
+// Todos (para penalizaciones e historial — incluyendo YICHANG_COM)
+const ALL_LABELS = {
+  TRIMARINE:   "TRIMARINE",
+  YICHANG_COM: "YICHANG COMERCIAL",
+  YICHANG_CD:  "YICHANG CD",
+  KARINA_SAC:  "KARINA S.A.C.",
+};
+
+const PRODS=["Caja Roja","Caja Azul","Caja Rosada","Caja Blanca","Caja Amarilla"];
+let stockData={}, penalties={};
+
+document.getElementById("connStatus").textContent="✓ Conectado";
+
+onSnapshot(collection(db,"stocks"), snap=>{
+  snap.forEach(d=>{ stockData[d.id]=d.data(); });
+  if(document.getElementById("coStocks-TRIMARINE")) updateCharts(); else renderCharts();
+});
+onSnapshot(query(collection(db,"movimientos"),orderBy("timestamp","desc")), snap=>{
+  const r=[]; snap.forEach(d=>r.push({id:d.id,...d.data()})); renderHistorial(r);
+});
+onSnapshot(query(collection(db,"penalizaciones"),orderBy("timestamp","desc")), snap=>{
+  penalties={};
+  const r=[];
+  snap.forEach(d=>{ const data=d.data(); r.push(data); penalties[data.empresa]=(penalties[data.empresa]||0)+1; });
+  renderPenGrid(); renderPenHistorial(r);
+});
+
+function renderCharts(){
+  const grid=document.getElementById("chartsGrid");
+
+  // Yichang Comercial — sin almacén, fila simple
+  const noStockRow=`<div class="company-row-nostock">
+    <div style="flex:1">
+      <div class="company-row-name">🏢 YICHANG COMERCIAL</div>
+      <div style="font-size:12px;color:#888780;margin-top:2px;">Sin almacén propio — coordina pedidos entre actores</div>
+    </div>
+    <div id="ycom-pen" style="font-size:13px;color:#888780;"></div>
+  </div>`;
+
+  // Actores con stock
+  const stockRows=Object.entries(STOCK_COS).map(([key,co])=>`
+    <div class="company-row">
+      <div>
+        <div class="company-row-name">${co.label}</div>
+        <div id="coTotal-${key}" style="font-size:11px;color:#888780;margin-top:2px;"></div>
+      </div>
+      <div class="company-row-stocks" id="coStocks-${key}"></div>
+      <svg id="coDonut-${key}" viewBox="0 0 120 120" class="mini-donut"></svg>
+    </div>`).join("");
+
+  grid.innerHTML = noStockRow + stockRows;
+  updateCharts();
+}
+
+function updateCharts(){
+  // Badge penalizaciones Yichang Comercial
+  const yp=document.getElementById("ycom-pen");
+  if(yp){
+    const n=penalties["YICHANG_COM"]||0;
+    yp.innerHTML=n>0
+      ? `<span style="background:#FCEBEB;color:#A32D2D;padding:3px 10px;border-radius:8px;font-weight:500;">${n} penalización${n>1?"es":""}</span>`
+      : `<span style="background:#EAF3DE;color:#3B6D11;padding:3px 10px;border-radius:8px;">Sin penalizaciones</span>`;
+  }
+
+  for(const [key,co] of Object.entries(STOCK_COS)){
+    const stock=stockData[key]||co.init;
+    const total=PRODS.reduce((a,p)=>a+(stock[p]||0),0);
+
+    const pellsEl=document.getElementById("coStocks-"+key);
+    if(pellsEl){
+      pellsEl.innerHTML=PRODS.map(p=>{
+        const v=stock[p]||0;
+        const cls=v===0?"empty":co.limit&&(total/co.limit)>0.8?"low":"ok";
+        return `<div class="stock-pill"><span class="stock-pill-label">${p.replace("Caja ","")}</span><span class="stock-pill-val ${cls}">${v}</span></div>`;
+      }).join("");
+    }
+
+    const totalEl=document.getElementById("coTotal-"+key);
+    if(totalEl){
+      if(co.limit){
+        const pct=Math.round(total/co.limit*100);
+        const col=total>=co.limit?"#A32D2D":total/co.limit>0.8?"#BA7517":"#0F6E56";
+        totalEl.innerHTML=`<span style="color:${col};font-weight:500">${total}</span> / ${co.limit} uds`;
+      } else {
+        totalEl.textContent=`${total} unidades (sin límite)`;
+      }
+    }
+
+    const svgEl=document.getElementById("coDonut-"+key);
+    if(svgEl) drawDonut(svgEl, stock, co.limit);
+  }
+}
+
+function drawDonut(svgEl, stock, limit){
+  const colors={"Caja Roja":"#E24B4A","Caja Azul":"#378ADD","Caja Rosada":"#E89AB9","Caja Blanca":"#d3d1c7","Caja Amarilla":"#EFC027",LIBRE:"#f1efe8"};
+  const cx=60,cy=60,r=44,sw=20;
+  const segs=[];
+  PRODS.forEach(p=>{const v=stock[p]||0;if(v>0)segs.push({v,c:colors[p]});});
+  const used=segs.reduce((a,s)=>a+s.v,0);
+  if(limit){const fr=Math.max(0,limit-used);if(fr>0)segs.push({v:fr,c:colors.LIBRE});}
+  const tot=segs.reduce((a,s)=>a+s.v,0);
+  if(!tot){svgEl.innerHTML=`<circle cx="60" cy="60" r="44" fill="none" stroke="#f1efe8" stroke-width="20"/>`;return;}
+  let cum=0;
+  const paths=segs.map(seg=>{
+    const sa=(cum/tot)*2*Math.PI-Math.PI/2,ea=((cum+seg.v)/tot)*2*Math.PI-Math.PI/2;
+    cum+=seg.v;
+    const la=(seg.v/tot)>0.5?1:0;
+    const x1=cx+r*Math.cos(sa),y1=cy+r*Math.sin(sa),x2=cx+r*Math.cos(ea),y2=cy+r*Math.sin(ea);
+    return `<path d="M ${x1} ${y1} A ${r} ${r} 0 ${la} 1 ${x2} ${y2}" fill="none" stroke="${seg.c}" stroke-width="${sw}"/>`;
+  }).join("");
+  svgEl.innerHTML=paths+`<text x="60" y="64" text-anchor="middle" font-size="13" font-weight="500" fill="#1a1a18">${used}</text>`;
+}
+
+function renderPenGrid(){
+  document.getElementById("penGrid").innerHTML=Object.entries(ALL_LABELS).map(([key,label])=>{
+    const c=penalties[key]||0;
+    return `<div class="pen-card"><div class="pen-name">${label}</div><div class="pen-count">${c}</div><div style="font-size:11px;color:#b4b2a9;">penalizaciones</div></div>`;
+  }).join("");
+}
+
+function renderHistorial(rows){
+  const b=document.getElementById("historialBody");
+  if(!rows.length){b.innerHTML='<tr><td colspan="7" style="text-align:center;padding:2rem;color:#b4b2a9;">Sin movimientos.</td></tr>';return;}
+  b.innerHTML=rows.slice(0,100).map(r=>{
+    const t=r.timestamp?new Date(r.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
+    return `<tr>
+      <td style="color:#888780">${t}</td>
+      <td>${ALL_LABELS[r.empresa]||r.empresa||"—"}</td>
+      <td><span class="badge ${r.tipo}">${r.tipo||"—"}</span></td>
+      <td>${r.producto||"—"}</td>
+      <td>${r.cantidad?(r.direccion==="salida"?"-":"+")+r.cantidad+" uds":"—"}</td>
+      <td>${r.direccion==="salida"?"Salida":r.direccion==="entrada"?"Entrada":"—"}</td>
+      <td style="color:#888780;font-size:12px">${r.notas||""}</td>
+    </tr>`;
+  }).join("");
+}
+
+function renderPenHistorial(rows){
+  const b=document.getElementById("penHistorialBody");
+  if(!rows.length){b.innerHTML='<tr><td colspan="4" style="text-align:center;padding:2rem;color:#b4b2a9;">Sin penalizaciones.</td></tr>';return;}
+  b.innerHTML=rows.map(r=>{
+    const t=r.timestamp?new Date(r.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
+    return `<tr class="penalty-row"><td style="color:#888780">${t}</td><td>${ALL_LABELS[r.empresa]||r.empresa}</td><td><span class="badge penalizacion">${r.motivo}</span></td><td style="font-size:12px;color:#5f5e5a">${r.detalle||""}</td></tr>`;
+  }).join("");
+}
+
+window.switchTab=function(t){
+  document.querySelectorAll(".tab").forEach((el,i)=>el.classList.toggle("active",["stocks","historial","penhistorial"][i]===t));
+  document.querySelectorAll(".tab-content").forEach(el=>el.classList.remove("active"));
+  document.getElementById("tab-"+t).classList.add("active");
+};
+
+renderPenGrid(); renderCharts();
+</script>
+</body>
+</html>

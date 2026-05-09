@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>YICHANG COMERCIAL</title>
+  <link rel="stylesheet" href="shared.css"/>
+  <link rel="stylesheet" href="shared-agent.css"/>
+  <style>
+    :root {
+      --c-accent:     #1976D2;
+      --c-bg:         #E3F2FD;
+      --c-border:     #90CAF9;
+      --c-badge-bg:   #90CAF9;
+      --c-badge-text: #0D47A1;
+      --c-name:       #0D47A1;
+      --c-cap:        #1976D2;
+    }
+  </style>
+</head>
+<body>
+
+<div class="agent-header">
+  <div class="agent-header-inner">
+    <div class="agent-id">
+      <div class="agent-accent"></div>
+      <img src="LOGO.png" alt="logo"/>
+      <div>
+        <div class="agent-name">🏢 YICHANG COMERCIAL</div>
+        <span class="agent-role-badge">Soporte comercial · stock Yichang CD</span>
+      </div>
+    </div>
+    <div class="stock-header">
+      <div class="stock-pills-h" id="stockPills"></div>
+      <div class="stock-cap" id="stockCap"></div>
+    </div>
+  </div>
+</div>
+
+<div class="with-panel">
+<div class="page">
+
+  <div class="info-box">Sin almacén propio — coordina pedidos de Karina con Yichang CD y Trimarine.</div>
+
+  <div class="oc-trigger-bar">
+    <button class="btn-oc primary" onclick="openOC('YICHANG_CD')">+ OC a Yichang CD</button>
+    <button class="btn-oc primary" onclick="openOC('TRIMARINE')">+ OC a Trimarine</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('movimientos',this)">Historial de órdenes</button>
+    <button class="tab" onclick="switchTab('penalizaciones',this)">
+      Penalizaciones <div class="pen-tab-badge" id="penBadge">0</div>
+    </button>
+  </div>
+
+  <div class="tab-content active" id="tab-movimientos">
+    <div class="two-col">
+      <div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Hora</th><th>Destino</th><th>Productos</th><th>Estado</th></tr></thead>
+            <tbody id="histBody"><tr><td colspan="4" style="text-align:center;padding:1.5rem;color:#b4b2a9;">Sin órdenes.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <div class="right-block">
+          <p class="section-title">OC a Yichang CD — mi timer</p>
+          <p style="font-size:11px;color:#888780;margin-bottom:8px;">STOP cuando Yichang CD confirme el despacho a Karina.</p>
+          <div id="misOCaYCD"><p style="font-size:13px;color:#b4b2a9;">Sin OC.</p></div>
+        </div>
+        <div class="right-block">
+          <p class="section-title">OC a Trimarine — mi timer</p>
+          <p style="font-size:11px;color:#888780;margin-bottom:8px;">STOP cuando Trimarine confirme el despacho a Yichang CD.</p>
+          <div id="misOCaTrimarine"><p style="font-size:13px;color:#b4b2a9;">Sin OC.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-penalizaciones">
+    <div id="penListContainer"><p style="font-size:13px;color:#b4b2a9;padding:1rem 0;">Sin penalizaciones.</p></div>
+  </div>
+
+</div>
+</div>
+
+<!-- Panel derecho: pedidos de Karina (timer AUTO) -->
+<div class="orders-panel">
+  <p class="section-title" style="margin-bottom:6px">Pedidos de Karina S.A.C.</p>
+  <p style="font-size:11px;color:#888780;margin-bottom:10px;">Timer automático — se detiene cuando Yichang CD despacha a Karina.</p>
+  <div id="pedidosKarina"><p style="font-size:13px;color:#b4b2a9;text-align:center;padding-top:1rem;">Sin pedidos.</p></div>
+</div>
+
+<!-- Modal OC (destino dinámico) -->
+<div class="modal-overlay" id="mOC">
+  <div class="modal">
+    <div class="modal-header">
+      <div><div class="modal-title" id="mOCTitle">Nueva OC</div><div class="modal-sub">El timer empieza al enviar</div></div>
+      <button class="modal-close" onclick="window.__m_mOC.close()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label class="modal-label">Productos solicitados</label>
+        <div class="col-labels"><span>Producto</span><span>Cantidad (uds)</span><span></span></div>
+        <div class="product-rows-modal" id="rowsOC"></div>
+        <button class="add-row-btn" onclick="window.__m_mOC.addRow()">+ Agregar producto</button>
+      </div>
+      <div class="modal-field">
+        <label class="modal-label">Notas (opcional)</label>
+        <input type="text" id="notasOC" class="modal-input" placeholder="Ej: reposición urgente..."/>
+      </div>
+      <div class="alert-banner" id="alertOC"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="window.__m_mOC.close()">Cancelar</button>
+      <button class="btn primary" onclick="confirmarOC()">Enviar OC →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal penalización -->
+<div class="modal-overlay" id="mPen">
+  <div class="pen-modal" id="penModalBox"></div>
+</div>
+
+<script src="shared-ui.js"></script>
+<script src="shared-agent.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js";
+import { getFirestore,doc,collection,onSnapshot,addDoc,updateDoc,serverTimestamp,query,where,orderBy }
+  from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
+
+const CFG={apiKey:"AIzaSyBPl8fbal3PwpfZuitFVRDGRwuVmhhA6Ww",authDomain:"cadena-de-suministros-1d554.firebaseapp.com",projectId:"cadena-de-suministros-1d554",storageBucket:"cadena-de-suministros-1d554.firebasestorage.app",messagingSenderId:"154153617557",appId:"1:154153617557:web:0a58532b2008c9d09df39c"};
+const app=initializeApp(CFG); const db=getFirestore(app);
+const ID="YICHANG_COM", YCDLIMIT=150, ACCENT="#1976D2";
+let ycdStock={"Caja Roja":16,"Caja Azul":8,"Caja Rosada":24,"Caja Blanca":32,"Caja Amarilla":24};
+let timersKarina={}, timersYCD={}, timersTri={}, penCount=0, currentDest="YICHANG_CD";
+
+const mOC = window.createModal("mOC","rowsOC","notasOC","alertOC");
+["mPen"].forEach(id=>{ document.getElementById(id).addEventListener("click",e=>{ if(e.target===e.currentTarget) e.target.classList.remove("open"); }); });
+
+window.openOC=function(dest){
+  currentDest=dest;
+  document.getElementById("mOCTitle").textContent=`Nueva OC → ${dest==="YICHANG_CD"?"Yichang CD":"Trimarine"}`;
+  mOC.open();
+};
+
+onSnapshot(doc(db,"stocks","YICHANG_CD"),s=>{ if(s.exists()){ ycdStock=s.data(); window.renderHeader(ycdStock,YCDLIMIT,ACCENT); } });
+onSnapshot(query(collection(db,"pedidos"),where("destino","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));renderPedidosKarina(r); });
+onSnapshot(query(collection(db,"pedidos"),where("origen","==",ID),orderBy("timestamp","desc")),s=>{
+  const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));
+  renderMisOC(r.filter(o=>o.destino==="YICHANG_CD"),"misOCaYCD",timersYCD,"YICHANG_CD","Yichang CD no despachó OC en 3 min","tmr-y-","btn-y-");
+  renderMisOC(r.filter(o=>o.destino==="TRIMARINE"),"misOCaTrimarine",timersTri,"TRIMARINE","Trimarine no despachó OC en 3 min","tmr-t-","btn-t-");
+  renderHist(r);
+});
+onSnapshot(query(collection(db,"penalizaciones"),where("empresa","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));penCount=r.length;window.renderPens(r,"YICHANG COMERCIAL"); });
+window.renderHeader(ycdStock,YCDLIMIT,ACCENT);
+
+const stLabel={pendiente:"⏳ Pendiente",completado:"✓",recibido:"✓",vencido:"✗ Vencido"};
+const stColor={pendiente:"#BA7517",completado:"#0F6E56",recibido:"#0F6E56",vencido:"#A32D2D"};
+const destLabel={YICHANG_CD:"Yichang CD",TRIMARINE:"Trimarine"};
+
+function renderHist(rows){
+  const b=document.getElementById("histBody");
+  if(!rows.length){b.innerHTML='<tr><td colspan="4" style="text-align:center;padding:1.5rem;color:#b4b2a9;">Sin órdenes.</td></tr>';return;}
+  b.innerHTML=rows.map(r=>{
+    const t=r.timestamp?new Date(r.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
+    const txt=r.items?r.items.map(it=>`${it.producto} ×${it.cantidad}`).join(", "):"-";
+    return`<tr>
+      <td style="color:#888780;white-space:nowrap">${t}</td>
+      <td>${destLabel[r.destino]||r.destino||"—"}</td>
+      <td style="font-size:12px">${txt}</td>
+      <td style="font-weight:500;color:${stColor[r.estado]||"#888"};font-size:12px">${stLabel[r.estado]||r.estado}</td>
+    </tr>`;
+  }).join("");
+}
+
+function renderPedidosKarina(orders){
+  const c=document.getElementById("pedidosKarina");
+  if(!orders.length){c.innerHTML='<p style="font-size:13px;color:#b4b2a9;text-align:center;padding-top:1rem;">Sin pedidos.</p>';return;}
+  orders.forEach(o=>{ if((o.estado==="completado"||o.estado==="recibido")&&timersKarina[o.id]){clearInterval(timersKarina[o.id]);delete timersKarina[o.id];} });
+  c.innerHTML=orders.map(o=>{
+    const t=o.timestamp?new Date(o.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
+    const txt=o.items?o.items.map(it=>`${it.producto} ×${it.cantidad}`).join(", "):`${o.producto||""} ×${o.cantidad||""}`;
+    if(o.estado==="completado"||o.estado==="recibido") return `<div class="oc-card done"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#0F6E56;font-weight:500">✓ Atendido</div></div>`;
+    if(o.estado==="vencido") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Vencido</div></div>`;
+    if(!timersKarina[o.id]) window.startAutoTimer(o.id,o.timestamp,timersKarina,ACCENT,async(oid)=>{
+      await updateDoc(doc(db,"pedidos",oid),{estado:"vencido"});
+      await addDoc(collection(db,"penalizaciones"),{empresa:ID,motivo:"Tiempo vencido",detalle:"Pedido de Karina no atendido en 3 min",timestamp:serverTimestamp()});
+      window.showToast("⏰","Tiempo vencido","Pedido de Karina no atendido en 3 min");
+    });
+    return `<div class="oc-card active"><div class="oc-prod">📦 ${txt}</div>
+      <div class="oc-meta">Karina S.A.C. · ${t}</div>
+      <div class="oc-timer-num" id="tmr-k-${o.id}" style="color:${ACCENT}">3:00</div>
+      <p style="font-size:11px;color:#5f5e5a;margin-top:5px;">Se detiene cuando Yichang CD despacha a Karina.</p>
+    </div>`;
+  }).join("");
+  // override timer id for karina timers
+  orders.forEach(o=>{
+    if(o.estado==="pendiente"&&!timersKarina[o.id]){
+      // fix tmr prefix
+      const el=document.getElementById("tmr-k-"+o.id);
+      if(el) el.id="tmr-"+o.id; // normalize
+    }
+  });
+}
+
+function renderMisOC(orders,containerId,timerMap,penEmpresa,penDetalle,tmrPre,btnPre){
+  const c=document.getElementById(containerId);
+  if(!orders.length){c.innerHTML='<p style="font-size:13px;color:#b4b2a9;">Sin OC.</p>';return;}
+  orders.forEach(o=>{ if((o.estado==="completado"||o.estado==="recibido")&&timerMap[o.id]){clearInterval(timerMap[o.id]);delete timerMap[o.id];} });
+  c.innerHTML=orders.map(o=>{
+    const t=o.timestamp?new Date(o.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
+    const txt=o.items?o.items.map(it=>`${it.producto} ×${it.cantidad}`).join(", "):`${o.producto||""} ×${o.cantidad||""}`;
+    if(o.estado==="completado"||o.estado==="recibido") return `<div class="oc-card done"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#0F6E56;font-weight:500">✓ Confirmado</div></div>`;
+    if(o.estado==="vencido") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Vencido — pen. ${destLabel[penEmpresa]||penEmpresa}</div></div>`;
+    if(!timerMap[o.id]) window.startStopTimer(o.id,o.timestamp,timerMap,btnPre,ACCENT,async(oid)=>{
+      const btn=document.getElementById(btnPre+oid);if(btn)btn.disabled=true;
+      await updateDoc(doc(db,"pedidos",oid),{estado:"vencido"});
+      await addDoc(collection(db,"penalizaciones"),{empresa:penEmpresa,motivo:"Tiempo vencido",detalle:penDetalle,timestamp:serverTimestamp()});
+      window.showToast("⏰","Tiempo vencido",penDetalle);
+    });
+    return `<div class="oc-card active">
+      <div class="oc-prod">⏳ ${txt}</div>
+      <div class="oc-meta">${t}</div>
+      <div class="oc-timer-num" id="${tmrPre}${o.id}" style="color:${ACCENT}">3:00</div>
+      <button class="btn-stop" id="${btnPre}${o.id}" onclick="detenerStop('${o.id}','${tmrPre}','${btnPre}',window.__timerMap_${containerId})">■ STOP — Confirmado</button>
+    </div>`;
+  }).join("");
+  window[`__timerMap_${containerId}`]=timerMap;
+}
+
+window.detenerStop=async function(id,tmrPre,btnPre,map){
+  if(map&&map[id]){clearInterval(map[id]);delete map[id];}
+  await updateDoc(doc(db,"pedidos",id),{estado:"recibido"});
+  const el=document.getElementById(tmrPre+id);if(el){el.textContent="✓";el.style.color="#0F6E56";}
+  const btn=document.getElementById(btnPre+id);if(btn){btn.disabled=true;btn.textContent="✓ Confirmado";}
+};
+
+window.confirmarOC=async function(){
+  const items=mOC.getItems();
+  if(!items.length){mOC.alert("Agrega al menos un producto.",true);return;}
+  await addDoc(collection(db,"pedidos"),{destino:currentDest,tipo:"orden-compra",items:items.map(it=>({producto:it.p,cantidad:it.q})),origen:ID,estado:"pendiente",timestamp:serverTimestamp()});
+  for(const it of items) await addDoc(collection(db,"movimientos"),{empresa:ID,tipo:"orden-compra",producto:it.p,cantidad:it.q,notas:mOC.getNotes()||`OC a ${currentDest}`,timestamp:serverTimestamp()});
+  mOC.close();
+};
+</script>
+</body>
+</html>

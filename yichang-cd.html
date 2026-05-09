@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>YICHANG CD</title>
+  <link rel="stylesheet" href="shared.css"/>
+  <link rel="stylesheet" href="shared-agent.css"/>
+  <style>
+    :root {
+      --c-accent:     #00ACC1;
+      --c-bg:         #E0F7FA;
+      --c-border:     #80DEEA;
+      --c-badge-bg:   #80DEEA;
+      --c-badge-text: #006064;
+      --c-name:       #006064;
+      --c-cap:        #00ACC1;
+    }
+  </style>
+</head>
+<body>
+
+<div class="agent-header">
+  <div class="agent-header-inner">
+    <div class="agent-id">
+      <div class="agent-accent"></div>
+      <img src="LOGO.png" alt="logo"/>
+      <div>
+        <div class="agent-name">🏬 YICHANG CD</div>
+        <span class="agent-role-badge">Almacén · máx. 150 uds</span>
+      </div>
+    </div>
+    <div class="stock-header">
+      <div class="stock-pills-h" id="stockPills"></div>
+      <div class="stock-cap" id="stockCap"></div>
+    </div>
+  </div>
+</div>
+
+<div class="with-panel">
+<div class="page">
+
+  <div class="alert-banner" id="alertBanner"></div>
+
+  <div class="oc-trigger-bar">
+    <button class="btn-oc primary" onclick="openSalida()">+ Despachar a Karina S.A.C.</button>
+    <button class="btn-oc secondary" onclick="openLlegada()">+ Registrar llegada de Trimarine</button>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('movimientos',this)">Últimos movimientos</button>
+    <button class="tab" onclick="switchTab('penalizaciones',this)">
+      Penalizaciones <div class="pen-tab-badge" id="penBadge">0</div>
+    </button>
+  </div>
+
+  <div class="tab-content active" id="tab-movimientos">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Hora</th><th>Tipo</th><th>Producto</th><th>Cantidad (uds)</th></tr></thead>
+        <tbody id="histBody"><tr><td colspan="4" style="text-align:center;padding:1.5rem;color:#b4b2a9;">Sin movimientos.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="tab-content" id="tab-penalizaciones">
+    <div id="penListContainer"><p style="font-size:13px;color:#b4b2a9;padding:1rem 0;">Sin penalizaciones.</p></div>
+  </div>
+
+</div>
+</div>
+
+<div class="orders-panel">
+  <p class="section-title" style="margin-bottom:6px">OC de Yichang Comercial</p>
+  <p style="font-size:11px;color:#888780;margin-bottom:10px;">Timer automático — se detiene al registrar el despacho.</p>
+  <div id="ordersContainer"><p style="font-size:13px;color:#b4b2a9;text-align:center;padding-top:1rem;">Sin órdenes.</p></div>
+  <p class="section-title" style="margin-top:1.5rem;margin-bottom:8px;">Llegadas de Trimarine</p>
+  <div id="llegadasContainer"><p style="font-size:13px;color:#b4b2a9;text-align:center;padding-top:.5rem;">Sin llegadas.</p></div>
+</div>
+
+<!-- Modal despacho -->
+<div class="modal-overlay" id="mSalida">
+  <div class="modal">
+    <div class="modal-header">
+      <div><div class="modal-title">Despacho a Karina S.A.C.</div><div class="modal-sub">El stock se descuenta al confirmar</div></div>
+      <button class="modal-close" onclick="window.__m_mSalida.close()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label class="modal-label">Productos a despachar</label>
+        <div class="col-labels"><span>Producto</span><span>Cantidad (uds)</span><span></span></div>
+        <div class="product-rows-modal" id="rowsSalida"></div>
+        <button class="add-row-btn" onclick="window.__m_mSalida.addRow()">+ Agregar producto</button>
+      </div>
+      <div class="modal-field">
+        <label class="modal-label">Notas (opcional)</label>
+        <input type="text" id="notasSalida" class="modal-input" placeholder="Ej: despacho urgente..."/>
+      </div>
+      <div class="alert-banner" id="alertSalida"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="window.__m_mSalida.close()">Cancelar</button>
+      <button class="btn primary" onclick="confirmarSalida()">Confirmar despacho →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal llegada -->
+<div class="modal-overlay" id="mLlegada">
+  <div class="modal">
+    <div class="modal-header">
+      <div><div class="modal-title">Registrar llegada de Trimarine</div><div class="modal-sub">Se suma al inventario (máx. 150 uds)</div></div>
+      <button class="modal-close" onclick="window.__m_mLlegada.close()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label class="modal-label">Productos recibidos</label>
+        <div class="col-labels"><span>Producto</span><span>Cantidad (uds)</span><span></span></div>
+        <div class="product-rows-modal" id="rowsLlegada"></div>
+        <button class="add-row-btn" onclick="window.__m_mLlegada.addRow()">+ Agregar producto</button>
+      </div>
+      <div class="modal-field">
+        <label class="modal-label">Notas (opcional)</label>
+        <input type="text" id="notasLlegada" class="modal-input" placeholder="Ej: llegó completo..."/>
+      </div>
+      <div class="alert-banner" id="alertLlegada"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="window.__m_mLlegada.close()">Cancelar</button>
+      <button class="btn primary" onclick="confirmarLlegada()">Registrar ingreso →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal penalización -->
+<div class="modal-overlay" id="mPen">
+  <div class="pen-modal" id="penModalBox"></div>
+</div>
+
+<script src="shared-ui.js"></script>
+<script src="shared-agent.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js";
+import { getFirestore,doc,getDoc,setDoc,collection,onSnapshot,addDoc,updateDoc,getDocs,serverTimestamp,query,where,orderBy,limit }
+  from "https://www.gstatic.com/firebasejs/12.12.0/firebase-firestore.js";
+
+const CFG={apiKey:"AIzaSyBPl8fbal3PwpfZuitFVRDGRwuVmhhA6Ww",authDomain:"cadena-de-suministros-1d554.firebaseapp.com",projectId:"cadena-de-suministros-1d554",storageBucket:"cadena-de-suministros-1d554.firebasestorage.app",messagingSenderId:"154153617557",appId:"1:154153617557:web:0a58532b2008c9d09df39c"};
+const app=initializeApp(CFG); const db=getFirestore(app);
+const ID="YICHANG_CD", LIMIT=150, ACCENT="#00ACC1";
+const INIT={"Caja Roja":16,"Caja Azul":8,"Caja Rosada":24,"Caja Blanca":32,"Caja Amarilla":24};
+let stock={...INIT}, timers={}, penCount=0;
+
+const mSalida  = window.createModal("mSalida","rowsSalida","notasSalida","alertSalida");
+const mLlegada = window.createModal("mLlegada","rowsLlegada","notasLlegada","alertLlegada");
+window.openSalida  = () => mSalida.open();
+window.openLlegada = () => mLlegada.open();
+["mPen"].forEach(id=>{ document.getElementById(id).addEventListener("click",e=>{ if(e.target===e.currentTarget) e.target.classList.remove("open"); }); });
+
+(async()=>{ const s=await getDoc(doc(db,"stocks",ID)); if(!s.exists()) await setDoc(doc(db,"stocks",ID),INIT); else stock=s.data(); renderHeader(); })();
+onSnapshot(doc(db,"stocks",ID),s=>{ if(s.exists()){ stock=s.data(); renderHeader(); } });
+onSnapshot(query(collection(db,"movimientos"),where("empresa","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));renderHist(r.filter(x=>x.manual)); });
+onSnapshot(query(collection(db,"pedidos"),where("destino","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));renderOrders(r); });
+onSnapshot(query(collection(db,"llegadas"),where("destino","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));window.renderLlegadasPanel(r,"Trimarine","confirmarLlegadaPanel","marcarReg"); });
+onSnapshot(query(collection(db,"penalizaciones"),where("empresa","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));penCount=r.length;window.renderPens(r,"YICHANG CD"); });
+
+function renderHeader(){
+  window.renderHeader(stock,LIMIT,ACCENT);
+  const total=Object.values(stock).reduce((a,v)=>a+v,0);
+  const pct=total/LIMIT;
+  const b=document.getElementById("alertBanner");
+  if(total>=LIMIT){b.className="alert-banner error show";b.textContent="⚠ Stock en el límite máximo (150 uds).";}
+  else if(pct<0.2){b.className="alert-banner show";b.textContent="⚠ Stock bajo — pide a Yichang Comercial que emita OC a Trimarine.";}
+  else b.className="alert-banner";
+}
+
+const tipos={"transf-salida":"Salida → Karina","transf-entrada":"Entrada ← Trimarine"};
+function renderHist(rows){
+  const b=document.getElementById("histBody");
+  if(!rows.length){b.innerHTML='<tr><td colspan="4" style="text-align:center;padding:1.5rem;color:#b4b2a9;">Sin movimientos.</td></tr>';return;}
+  b.innerHTML=rows.map(r=>`<tr>
+    <td style="color:#888780;white-space:nowrap">${r.timestamp?new Date(r.timestamp.toDate()).toLocaleTimeString("es-PE"):"—"}</td>
+    <td><span class="badge ${r.tipo}">${tipos[r.tipo]||r.tipo}</span></td>
+    <td>${r.producto}</td>
+    <td style="font-weight:500;color:${r.direccion==="salida"?"#A32D2D":"#0F6E56"}">${r.direccion==="salida"?"-":"+"}${r.cantidad} uds</td>
+  </tr>`).join("");
+}
+
+function renderOrders(orders){
+  const c=document.getElementById("ordersContainer");
+  if(!orders.length){c.innerHTML='<p style="font-size:13px;color:#b4b2a9;text-align:center;padding-top:1rem;">Sin órdenes.</p>';return;}
+  orders.forEach(o=>{ if((o.estado==="completado"||o.estado==="recibido")&&timers[o.id]){clearInterval(timers[o.id]);delete timers[o.id];} });
+  c.innerHTML=orders.map(o=>{
+    const t=o.timestamp?new Date(o.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
+    const txt=o.items?o.items.map(it=>`${it.producto} ×${it.cantidad}`).join(", "):`${o.producto||""} ×${o.cantidad||""}`;
+    if(o.estado==="completado"||o.estado==="recibido") return `<div class="oc-card done"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#0F6E56;font-weight:500">✓ Despachado</div></div>`;
+    if(o.estado==="vencido") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Tiempo vencido</div></div>`;
+    if(!timers[o.id]) window.startAutoTimer(o.id,o.timestamp,timers,ACCENT,async(oid)=>{
+      await updateDoc(doc(db,"pedidos",oid),{estado:"vencido"});
+      await addDoc(collection(db,"penalizaciones"),{empresa:ID,motivo:"Tiempo vencido",detalle:"OC de Yichang Comercial no despachada en 3 min",timestamp:serverTimestamp()});
+      window.showToast("⏰","Tiempo vencido","OC de Yichang Comercial no despachada en 3 min");
+    });
+    return `<div class="oc-card active"><div class="oc-prod">📦 ${txt}</div>
+      <div class="oc-meta">Yichang Comercial · ${t}</div>
+      <div class="oc-timer-num" id="tmr-${o.id}" style="color:${ACCENT}">3:00</div>
+      <p style="font-size:11px;color:#5f5e5a;margin-top:5px;">Registra el despacho para detener.</p>
+    </div>`;
+  }).join("");
+}
+
+window.confirmarSalida=async function(){
+  const items=mSalida.getItems();
+  if(!items.length){mSalida.alert("Agrega al menos un producto.",true);return;}
+  const ns={...stock};
+  for(const it of items){if((ns[it.p]||0)<it.q){mSalida.alert(`Stock insuficiente: ${it.p} (tienes ${ns[it.p]||0}).`,true);return;} ns[it.p]-=it.q;}
+  await setDoc(doc(db,"stocks",ID),ns);
+  const kRef=doc(db,"stocks","KARINA_SAC"); const kSnap=await getDoc(kRef);
+  const ks=kSnap.exists()?kSnap.data():{"Caja Roja":8,"Caja Azul":4,"Caja Rosada":12,"Caja Blanca":16,"Caja Amarilla":32};
+  for(const it of items){
+    ks[it.p]=(ks[it.p]||0)+it.q;
+    await addDoc(collection(db,"movimientos"),{empresa:ID,tipo:"transf-salida",producto:it.p,cantidad:it.q,direccion:"salida",notas:mSalida.getNotes()||"Despachado a Karina S.A.C.",manual:true,timestamp:serverTimestamp()});
+    await addDoc(collection(db,"llegadas"),{destino:"KARINA_SAC",producto:it.p,cantidad:it.q,origen:ID,estado:"pendiente",timestamp:serverTimestamp()});
+  }
+  await setDoc(doc(db,"stocks","KARINA_SAC"),ks);
+  const pend=await getDocs(query(collection(db,"pedidos"),where("destino","==",ID),where("estado","==","pendiente"),orderBy("timestamp","asc"),limit(1)));
+  if(!pend.empty){const oid=pend.docs[0].id;await updateDoc(pend.docs[0].ref,{estado:"completado"});if(timers[oid]){clearInterval(timers[oid]);delete timers[oid];}}
+  mSalida.close();
+};
+
+window.confirmarLlegada=async function(){
+  const items=mLlegada.getItems();
+  if(!items.length){mLlegada.alert("Agrega al menos un producto.",true);return;}
+  const total=Object.values(stock).reduce((a,v)=>a+v,0);
+  const added=items.reduce((a,it)=>a+it.q,0);
+  if(total+added>LIMIT){
+    mLlegada.alert(`No se puede registrar: llevaría el stock a ${total+added} / ${LIMIT} uds, superando el límite máximo.`,true);
+    await addDoc(collection(db,"penalizaciones"),{empresa:ID,motivo:"Stock límite excedido",detalle:`Llegada de ${added} uds llevaría el total a ${total+added} / ${LIMIT}`,timestamp:serverTimestamp()});
+    window.showToast("📦","Penalización registrada",`Llegada de ${added} uds supera el máximo de ${LIMIT} uds`);
+    return;
+  }
+  const ns={...stock};
+  for(const it of items){
+    ns[it.p]=(ns[it.p]||0)+it.q;
+    await addDoc(collection(db,"movimientos"),{empresa:ID,tipo:"transf-entrada",producto:it.p,cantidad:it.q,direccion:"entrada",notas:mLlegada.getNotes()||"Llegada de Trimarine",manual:true,timestamp:serverTimestamp()});
+  }
+  await setDoc(doc(db,"stocks",ID),ns);
+  mLlegada.close();
+};
+
+window.marcarReg=async(id)=>{ await updateDoc(doc(db,"llegadas",id),{estado:"registrado"}); };
+window.confirmarLlegadaPanel=async(id)=>{ await updateDoc(doc(db,"llegadas",id),{estado:"confirmada"}); };
+</script>
+</body>
+</html>

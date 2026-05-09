@@ -1,0 +1,348 @@
+/* ═══════════════════════════════════════════════════════════
+   shared-extra.css — Diseño final Trimarine Supply Chain
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── Reset base ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Header del agente (x1.8 más grande) ── */
+.agent-header {
+  background: #fff;
+  border-bottom: 1px solid #e5e4de;
+  padding: 0;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.agent-header-inner {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 28px;
+}
+/* color tonal según agente — se aplica con clase .hdr-[color] */
+.hdr-green .agent-header { background: #E1F5EE; border-bottom-color: #9FE1CB; }
+.hdr-amber .agent-header { background: #FAEEDA; border-bottom-color: #FAC775; }
+.hdr-blue  .agent-header { background: #E6F1FB; border-bottom-color: #B5D4F4; }
+.hdr-teal  .agent-header { background: #E1F5EE; border-bottom-color: #9FE1CB; }
+
+/* Franja de acento izquierdo */
+.agent-accent {
+  width: 6px;
+  height: 54px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.hdr-green .agent-accent { background: #0F6E56; }
+.hdr-amber .agent-accent { background: #854F0B; }
+.hdr-blue  .agent-accent { background: #185FA5; }
+.hdr-teal  .agent-accent { background: #0F6E56; }
+
+/* Nombre e icono */
+.agent-id { display: flex; align-items: center; gap: 14px; }
+.agent-id img { height: 50px; width: auto; }
+.agent-name {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -.01em;
+}
+.hdr-green .agent-name { color: #085041; }
+.hdr-amber .agent-name { color: #633806; }
+.hdr-blue  .agent-name { color: #0C447C; }
+.hdr-teal  .agent-name { color: #085041; }
+
+.agent-role-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: 5px;
+  margin-top: 5px;
+}
+.hdr-green .agent-role-badge { background: #9FE1CB; color: #085041; }
+.hdr-amber .agent-role-badge { background: #FAC775; color: #633806; }
+.hdr-blue  .agent-role-badge { background: #B5D4F4; color: #0C447C; }
+.hdr-teal  .agent-role-badge { background: #9FE1CB; color: #085041; }
+
+/* Stock pills en el header */
+.stock-header { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+.stock-pills-h { display: flex; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+.sp {
+  display: flex; flex-direction: column; align-items: center;
+  background: rgba(255,255,255,.72); border-radius: 8px;
+  padding: 6px 11px; min-width: 58px;
+}
+.sp-name { font-size: 11px; color: #888780; margin-bottom: 3px; font-weight: 500; }
+.sp-val  { font-size: 20px; font-weight: 600; line-height: 1; }
+.sp-val.ok    { color: #0F6E56; }
+.sp-val.low   { color: #BA7517; }
+.sp-val.empty { color: #A32D2D; }
+
+/* Bloque de capacidad */
+.stock-cap { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.cap-nums { font-size: 15px; font-weight: 600; }
+.cap-bar-wrap { width: 90px; height: 6px; background: rgba(0,0,0,.1); border-radius: 3px; overflow: hidden; }
+.cap-bar  { height: 6px; border-radius: 3px; transition: width .3s, background .3s; }
+.cap-sub  { font-size: 11px; color: #888780; }
+
+/* ── Page layout ── */
+.with-panel { margin-right: 330px; }
+.page { max-width: 1100px; margin: 0 auto; padding: 1.25rem 1.25rem; }
+
+/* ── Botones de acción superiores ── */
+.oc-trigger-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+.btn-new-oc {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 36px; padding: 0 16px;
+  border-radius: 8px; font-size: 13px; font-weight: 500;
+  cursor: pointer; border: .5px solid transparent; font-family: inherit;
+  transition: opacity .15s, background .15s;
+}
+.btn-new-oc.primary { background: #1a1a18; color: #fff; }
+.btn-new-oc.primary:hover { opacity: .85; }
+.hdr-green .btn-new-oc.primary { background: #0F6E56; }
+.hdr-amber .btn-new-oc.primary { background: #854F0B; }
+.hdr-blue  .btn-new-oc.primary { background: #185FA5; }
+.btn-new-oc.secondary {
+  background: #fff; color: #1a1a18;
+  border-color: #d3d1c7;
+}
+.btn-new-oc.secondary:hover { background: #f1efe8; }
+
+/* ── Tabs ── */
+.tabs { display: flex; gap: 0; border-bottom: 1px solid #e5e4de; margin-bottom: 1rem; }
+.tab {
+  padding: 8px 16px; font-size: 13px; border: none;
+  background: none; color: #888780; cursor: pointer;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  display: flex; align-items: center; gap: 6px;
+  font-family: inherit;
+}
+.tab.active { color: #1a1a18; border-bottom-color: #1a1a18; font-weight: 500; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* Badge de penalización en tab */
+.pen-tab-badge {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #FCEBEB; border: .5px solid #F09595;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; color: #A32D2D;
+}
+
+/* ── Historial tabla ── */
+.table-wrap { background: #fff; border: 1px solid #e5e4de; border-radius: 12px; overflow: hidden; margin-bottom: 1.25rem; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead tr { background: #f9f8f5; }
+th {
+  font-size: 11px; font-weight: 500; color: #888780;
+  text-align: left; padding: 9px 14px;
+  border-bottom: 1px solid #e5e4de;
+  text-transform: uppercase; letter-spacing: .05em;
+}
+td { padding: 9px 14px; border-bottom: 1px solid #f1efe8; color: #1a1a18; vertical-align: middle; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: #fafaf8; }
+
+/* ── Dos columnas historial + timers ── */
+.two-col { display: grid; grid-template-columns: 1fr 280px; gap: 14px; align-items: start; }
+.right-block + .right-block { border-top: 1px solid #e5e4de; padding-top: 1rem; margin-top: 1rem; }
+
+/* ── Panel derecho ── */
+.orders-panel {
+  position: fixed; right: 0; top: 0; width: 320px;
+  height: 100vh; background: #fff;
+  border-left: 1px solid #e5e4de;
+  overflow-y: auto; padding: 1rem;
+  z-index: 90;
+  padding-top: calc(100px + 1rem); /* compensa header sticky */
+}
+.section-title {
+  font-size: 11px; font-weight: 500; color: #888780;
+  letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px;
+}
+
+/* ── OC cards en sidebar ── */
+.oc-card {
+  background: #fff; border: .5px solid #e5e4de;
+  border-radius: 10px; padding: 12px; margin-bottom: 8px;
+}
+.oc-card.active.green { border-left: 4px solid #0F6E56; }
+.oc-card.active.amber { border-left: 4px solid #854F0B; }
+.oc-card.active.blue  { border-left: 4px solid #185FA5; }
+.oc-card.done   { opacity: .5; border-left: 4px solid #1D9E75; }
+.oc-card.vencido{ opacity: .6; border-left: 4px solid #E24B4A; }
+.oc-prod { font-size: 12px; font-weight: 500; color: #1a1a18; margin-bottom: 2px; }
+.oc-meta { font-size: 11px; color: #888780; margin-bottom: 6px; }
+.oc-timer-num { font-size: 24px; font-weight: 600; margin-bottom: 6px; line-height: 1; }
+.oc-timer-num.green { color: #0F6E56; }
+.oc-timer-num.amber { color: #854F0B; }
+.oc-timer-num.blue  { color: #185FA5; }
+.oc-timer-num.warn  { color: #BA7517; }
+.oc-timer-num.expired { color: #A32D2D; }
+.btn-stop {
+  width: 100%; height: 30px;
+  background: #1D9E75; color: #fff;
+  border: none; border-radius: 7px;
+  font-size: 12px; font-weight: 500;
+  cursor: pointer; font-family: inherit;
+}
+.btn-stop:hover { background: #0F6E56; }
+.btn-stop:disabled { background: #d3d1c7; cursor: not-allowed; }
+
+/* ── Modal ── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(20,20,18,.42);
+  backdrop-filter: blur(3px);
+  z-index: 500; align-items: center; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: #fff; border-radius: 14px;
+  width: 92%; max-width: 400px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.22);
+  overflow: hidden; position: relative;
+  max-height: 90vh; overflow-y: auto;
+}
+.modal-header {
+  padding: 16px 18px 12px;
+  border-bottom: .5px solid #e5e4de;
+  display: flex; align-items: flex-start; justify-content: space-between;
+}
+.modal-title { font-size: 14px; font-weight: 500; color: #1a1a18; }
+.modal-sub { font-size: 11px; color: #888780; margin-top: 2px; }
+.modal-close {
+  width: 26px; height: 26px; border: none;
+  background: #f1efe8; border-radius: 50%;
+  cursor: pointer; font-size: 15px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  color: #888780; flex-shrink: 0;
+}
+.modal-close:hover { background: #d3d1c7; color: #1a1a18; }
+.modal-body { padding: 14px 18px; }
+.modal-footer {
+  padding: 12px 18px;
+  border-top: .5px solid #e5e4de;
+  display: flex; gap: 8px;
+}
+.modal-footer .btn { flex: 1; height: 36px; }
+.modal-footer .btn.primary { flex: 1.6; }
+
+/* Filas de producto en modal */
+.modal-field { margin-bottom: 12px; }
+.modal-label { font-size: 12px; font-weight: 500; color: #5f5e5a; margin-bottom: 6px; display: block; }
+.col-labels { display: grid; grid-template-columns: 1fr .7fr 26px; gap: 6px; margin-bottom: 4px; }
+.col-labels span { font-size: 10px; font-weight: 500; color: #888780; text-transform: uppercase; letter-spacing: .05em; }
+.product-rows-modal { display: flex; flex-direction: column; gap: 6px; }
+.product-row-m { display: grid; grid-template-columns: 1fr .7fr 26px; gap: 6px; align-items: center; }
+.product-row-m select,
+.product-row-m input {
+  height: 32px; padding: 0 8px; font-size: 12px;
+  font-family: inherit; border: .5px solid #d3d1c7;
+  border-radius: 7px; width: 100%; background: #f9f8f5; color: #1a1a18;
+}
+.product-row-m select:focus,
+.product-row-m input:focus { outline: none; border-color: #888780; }
+.remove-row-btn {
+  width: 26px; height: 26px;
+  border: .5px solid #d3d1c7; border-radius: 5px;
+  background: #fff; color: #888780;
+  cursor: pointer; font-size: 14px;
+  display: flex; align-items: center; justify-content: center;
+}
+.remove-row-btn:hover { background: #FCEBEB; color: #A32D2D; border-color: #E24B4A; }
+.add-row-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12px; color: #185FA5;
+  background: none; border: .5px dashed #B5D4F4;
+  padding: 5px 10px; border-radius: 6px;
+  margin-top: 6px; cursor: pointer; font-family: inherit;
+}
+.add-row-btn:hover { background: #E6F1FB; }
+.modal-input {
+  width: 100%; height: 32px;
+  border: .5px solid #d3d1c7; border-radius: 7px;
+  padding: 0 10px; font-size: 12px; font-family: inherit;
+  color: #1a1a18; background: #f9f8f5;
+}
+.modal-input:focus { outline: none; border-color: #888780; }
+
+/* ── Modal de penalización ── */
+.pen-modal { background: #fff; border-radius: 14px; width: 92%; max-width: 360px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.22); }
+.pen-modal-top { background: #FCEBEB; padding: 20px 18px 16px; text-align: center; border-bottom: .5px solid #F7C1C1; }
+.pen-icon-big {
+  width: 48px; height: 48px; border-radius: 12px;
+  background: #fff; border: .5px solid #F7C1C1;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; margin: 0 auto 12px;
+}
+.pen-modal-title { font-size: 15px; font-weight: 600; color: #A32D2D; margin-bottom: 4px; }
+.pen-modal-sub { font-size: 12px; color: #791F1F; line-height: 1.5; }
+.pen-modal-body { padding: 14px 18px; }
+.pen-detail-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 0; border-bottom: .5px solid #f1efe8; font-size: 12px;
+}
+.pen-detail-row:last-child { border-bottom: none; }
+.pen-detail-lbl { color: #888780; }
+.pen-detail-val { font-weight: 500; color: #1a1a18; }
+.pen-modal-footer { padding: 12px 18px; border-top: .5px solid #e5e4de; }
+.pen-ok-btn {
+  width: 100%; height: 36px;
+  background: #A32D2D; color: #fff;
+  border: none; border-radius: 8px;
+  font-size: 13px; font-weight: 500;
+  cursor: pointer; font-family: inherit;
+}
+.pen-ok-btn:hover { background: #791F1F; }
+
+/* Lista de penalizaciones en tab */
+.pen-list-item {
+  border: .5px solid #e5e4de; border-radius: 9px;
+  padding: 10px 12px; margin-bottom: 8px;
+  border-left: 3px solid #A32D2D; background: #fff;
+  cursor: pointer;
+}
+.pen-list-item:hover { background: #fff5f5; }
+.pen-list-motivo { font-size: 12px; font-weight: 500; color: #A32D2D; margin-bottom: 2px; }
+.pen-list-detail { font-size: 11px; color: #888780; }
+
+/* ── Toast de penalización ── */
+.toast-container { position: fixed; top: 16px; right: 340px; z-index: 600; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.toast {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: #fff; border-radius: 10px; padding: 12px 14px;
+  width: 300px; box-shadow: 0 4px 20px rgba(0,0,0,.15);
+  border-left: 4px solid #A32D2D;
+  pointer-events: all;
+  animation: toast-in .25s ease;
+}
+@keyframes toast-in { from { opacity:0; transform:translateX(20px); } to { opacity:1; transform:translateX(0); } }
+.toast-icon { width: 28px; height: 28px; border-radius: 7px; background: #FCEBEB; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+.toast-title { font-size: 12px; font-weight: 600; color: #A32D2D; margin-bottom: 2px; }
+.toast-body { font-size: 11px; color: #5f5e5a; line-height: 1.4; }
+.toast-close { margin-left: auto; font-size: 14px; color: #b4b2a9; cursor: pointer; padding-left: 8px; flex-shrink: 0; }
+
+/* ── Misc ── */
+.alert-banner { display: none; background: #FAEEDA; border: 1px solid #EF9F27; border-radius: 8px; padding: 10px 14px; font-size: 13px; color: #633806; margin-bottom: 1rem; }
+.alert-banner.error { background: #FCEBEB; border-color: #E24B4A; color: #A32D2D; }
+.alert-banner.show { display: block; }
+.info-box { background: #E6F1FB; border: 1px solid #B5D4F4; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #185FA5; margin-bottom: 1rem; }
+.badge { display: inline-block; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 8px; }
+.badge.transf-salida { background: #EAF3DE; color: #3B6D11; }
+.badge.transf-entrada { background: #E6F1FB; color: #185FA5; }
+.badge.orden-compra { background: #EEEDFE; color: #534AB7; }
+.badge.completado { background: #EAF3DE; color: #3B6D11; }
+.badge.registrado { background: #d3d1c7; color: #444441; }
+.badge.vencido { background: #FCEBEB; color: #A32D2D; }
+.badge.penalizacion { background: #FCEBEB; color: #A32D2D; }
+
+@media(max-width:900px){
+  .with-panel { margin-right: 0; }
+  .orders-panel { display: none; }
+  .two-col { grid-template-columns: 1fr; }
+  .stock-pills-h { flex-wrap: wrap; }
+}
