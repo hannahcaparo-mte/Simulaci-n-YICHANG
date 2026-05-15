@@ -5,6 +5,9 @@ const COLORS  = {"Caja Roja":"#E24B4A","Caja Azul":"#378ADD","Caja Rosada":"#E89
 window.PRODS  = PRODS;
 window.COLORS = COLORS;
 
+/* ── Display helper: trabajamos en unidades, no en cajas ── */
+window.shortProd = function(p) { return (p||"").replace("Caja ",""); };
+
 /* ── renderHeader ── */
 window.renderHeader = function(stock, limit, accentColor) {
   const total = PRODS.reduce((a,p)=>a+(stock[p]||0), 0);
@@ -76,7 +79,7 @@ window.AgentModal = class {
     document.getElementById(this.rowsContId).innerHTML = this.rows.map((r,i)=>`
       <div class="product-row-m">
         <select onchange="window.__m_${id}.update(${i},'p',this.value)">
-          ${PRODS.map(p=>`<option value="${p}" ${r.p===p?"selected":""}>${p}</option>`).join("")}
+          ${PRODS.map(p=>`<option value="${p}" ${r.p===p?"selected":""}>${p.replace("Caja ","")}</option>`).join("")}
         </select>
         <input type="number" min="1" value="${r.q}" placeholder="Uds"
           oninput="window.__m_${id}.update(${i},'q',this.value)"/>
@@ -192,21 +195,25 @@ window.switchTab = function(name, el) {
 };
 
 /* ── Render llegadas panel ── */
-window.renderLlegadasPanel = function(rows, origen, onConfirmar, onRegistrar) {
+/* NOTA: el panel es solo informativo. NUNCA registra stock automáticamente.
+   Para sumar al stock, el usuario debe usar el modal manual "Registrar llegada". */
+window.renderLlegadasPanel = function(rows, origen, onConfirmar) {
   const c=document.getElementById("llegadasContainer");
+  if(!c) return;
   if(!rows.length){ c.innerHTML='<p style="font-size:13px;color:#b4b2a9;text-align:center;padding-top:.5rem;">Sin llegadas.</p>'; return; }
   c.innerHTML=rows.map(o=>{
     const t=o.timestamp?new Date(o.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
-    if(o.estado==="registrado") return `<div class="order-item registrado"><div class="order-title">${o.producto} — ${o.cantidad} uds</div><div class="order-detail"><span class="badge registrado">Registrado</span></div></div>`;
-    if(o.estado==="confirmada") return `<div class="order-item" style="border-left:3px solid #EF9F27">
-      <div class="order-title" style="color:#BA7517">⚠ ${o.producto} — ${o.cantidad} uds pendiente</div>
-      <div class="order-detail">${t}</div>
-      <button class="btn" style="width:100%;margin-top:6px;background:#EEEDFE;color:#534AB7;border-color:#AFA9EC" onclick="${onRegistrar}('${o.id}')">✓ Registrado</button>
+    const prod = window.shortProd(o.producto);
+    if(o.estado==="registrado" || o.estado==="confirmada") return `<div class="order-item" style="border-left:3px solid #0F6E56;opacity:.75">
+      <div class="order-title" style="color:#0F6E56">✓ ${prod} — ${o.cantidad} uds</div>
+      <div class="order-detail">${t} · recepción física confirmada</div>
+      <p style="font-size:11px;color:#888780;margin-top:6px;font-style:italic;">Para sumarlo al stock, usa el botón "Registrar llegada" arriba.</p>
     </div>`;
     return `<div class="order-item">
-      <div class="order-title" style="color:#A32D2D">● ${o.producto} — ${o.cantidad} uds</div>
+      <div class="order-title" style="color:#A32D2D">● ${prod} — ${o.cantidad} uds</div>
       <div class="order-detail">De: ${origen} · ${t}</div>
       <button class="btn success" style="width:100%;margin-top:6px" onclick="${onConfirmar}('${o.id}')">Confirmar recepción física</button>
+      <p style="font-size:11px;color:#888780;margin-top:6px;font-style:italic;">El stock NO se suma aquí. Hazlo manualmente en "Registrar llegada".</p>
     </div>`;
   }).join("");
 };

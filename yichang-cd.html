@@ -44,6 +44,7 @@
 
   <div class="oc-trigger-bar">
     <button class="btn-oc primary" onclick="openSalida()">+ Despachar a Karina S.A.C.</button>
+    <button class="btn-oc primary" onclick="openSalidaDonTito()">+ Despachar a Don Tito</button>
     <button class="btn-oc secondary" onclick="openLlegada()">+ Registrar llegada de Trimarine</button>
   </div>
 
@@ -70,14 +71,14 @@
 </div>
 
 <div class="orders-panel">
-  <p class="section-title" style="margin-bottom:6px">OC de Yichang Comercial</p>
+  <p class="section-title" style="margin-bottom:6px">Órdenes de Pedido de Yichang Comercial</p>
   <p style="font-size:11px;color:#888780;margin-bottom:10px;">Timer automático — se detiene al registrar el despacho.</p>
   <div id="ordersContainer"><p style="font-size:13px;color:#b4b2a9;text-align:center;padding-top:1rem;">Sin órdenes.</p></div>
   <p class="section-title" style="margin-top:1.5rem;margin-bottom:8px;">Llegadas de Trimarine</p>
   <div id="llegadasContainer"><p style="font-size:13px;color:#b4b2a9;text-align:center;padding-top:.5rem;">Sin llegadas.</p></div>
 </div>
 
-<!-- Modal despacho -->
+<!-- Modal despacho Karina -->
 <div class="modal-overlay" id="mSalida">
   <div class="modal">
     <div class="modal-header">
@@ -100,6 +101,33 @@
     <div class="modal-footer">
       <button class="btn" onclick="window.__m_mSalida.close()">Cancelar</button>
       <button class="btn primary" onclick="confirmarSalida()">Confirmar despacho →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal despacho Don Tito -->
+<div class="modal-overlay" id="mSalidaDonTito">
+  <div class="modal">
+    <div class="modal-header">
+      <div><div class="modal-title">Despacho a Don Tito</div><div class="modal-sub">El stock se descuenta al confirmar</div></div>
+      <button class="modal-close" onclick="window.__m_mSalidaDonTito.close()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label class="modal-label">Productos a despachar</label>
+        <div class="col-labels"><span>Producto</span><span>Cantidad (uds)</span><span></span></div>
+        <div class="product-rows-modal" id="rowsSalidaDonTito"></div>
+        <button class="add-row-btn" onclick="window.__m_mSalidaDonTito.addRow()">+ Agregar producto</button>
+      </div>
+      <div class="modal-field">
+        <label class="modal-label">Notas (opcional)</label>
+        <input type="text" id="notasSalidaDonTito" class="modal-input" placeholder="Ej: entrega a Don Tito..."/>
+      </div>
+      <div class="alert-banner" id="alertSalidaDonTito"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="window.__m_mSalidaDonTito.close()">Cancelar</button>
+      <button class="btn primary" onclick="confirmarSalidaDonTito()">Confirmar despacho →</button>
     </div>
   </div>
 </div>
@@ -149,17 +177,19 @@ const ID="YICHANG_CD", LIMIT=150, ACCENT="#00ACC1";
 const INIT={"Caja Roja":16,"Caja Azul":8,"Caja Rosada":24,"Caja Blanca":32,"Caja Amarilla":24};
 let stock={...INIT}, timers={}, penCount=0;
 
-const mSalida  = window.createModal("mSalida","rowsSalida","notasSalida","alertSalida");
-const mLlegada = window.createModal("mLlegada","rowsLlegada","notasLlegada","alertLlegada");
-window.openSalida  = () => mSalida.open();
-window.openLlegada = () => mLlegada.open();
+const mSalida        = window.createModal("mSalida","rowsSalida","notasSalida","alertSalida");
+const mSalidaDonTito = window.createModal("mSalidaDonTito","rowsSalidaDonTito","notasSalidaDonTito","alertSalidaDonTito");
+const mLlegada       = window.createModal("mLlegada","rowsLlegada","notasLlegada","alertLlegada");
+window.openSalida        = () => mSalida.open();
+window.openSalidaDonTito = () => mSalidaDonTito.open();
+window.openLlegada       = () => mLlegada.open();
 ["mPen"].forEach(id=>{ document.getElementById(id).addEventListener("click",e=>{ if(e.target===e.currentTarget) e.target.classList.remove("open"); }); });
 
 (async()=>{ const s=await getDoc(doc(db,"stocks",ID)); if(!s.exists()) await setDoc(doc(db,"stocks",ID),INIT); else stock=s.data(); renderHeader(); })();
 onSnapshot(doc(db,"stocks",ID),s=>{ if(s.exists()){ stock=s.data(); renderHeader(); } });
 onSnapshot(query(collection(db,"movimientos"),where("empresa","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));renderHist(r.filter(x=>x.manual)); });
 onSnapshot(query(collection(db,"pedidos"),where("destino","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));renderOrders(r); });
-onSnapshot(query(collection(db,"llegadas"),where("destino","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));window.renderLlegadasPanel(r,"Trimarine","confirmarLlegadaPanel","marcarReg"); });
+onSnapshot(query(collection(db,"llegadas"),where("destino","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));window.renderLlegadasPanel(r,"Trimarine","confirmarLlegadaPanel"); });
 onSnapshot(query(collection(db,"penalizaciones"),where("empresa","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));penCount=r.length;window.renderPens(r,"YICHANG CD"); });
 
 function renderHeader(){
@@ -172,14 +202,14 @@ function renderHeader(){
   else b.className="alert-banner";
 }
 
-const tipos={"transf-salida":"Salida → Karina","transf-entrada":"Entrada ← Trimarine"};
+const tipos={"transf-salida":"Salida → Karina","salida-don-tito":"Salida → Don Tito","transf-entrada":"Entrada ← Trimarine"};
 function renderHist(rows){
   const b=document.getElementById("histBody");
   if(!rows.length){b.innerHTML='<tr><td colspan="4" style="text-align:center;padding:1.5rem;color:#b4b2a9;">Sin movimientos.</td></tr>';return;}
   b.innerHTML=rows.map(r=>`<tr>
     <td style="color:#888780;white-space:nowrap">${r.timestamp?new Date(r.timestamp.toDate()).toLocaleTimeString("es-PE"):"—"}</td>
     <td><span class="badge ${r.tipo}">${tipos[r.tipo]||r.tipo}</span></td>
-    <td>${r.producto}</td>
+    <td>${window.shortProd(r.producto)}</td>
     <td style="font-weight:500;color:${r.direccion==="salida"?"#A32D2D":"#0F6E56"}">${r.direccion==="salida"?"-":"+"}${r.cantidad} uds</td>
   </tr>`).join("");
 }
@@ -187,42 +217,106 @@ function renderHist(rows){
 function renderOrders(orders){
   const c=document.getElementById("ordersContainer");
   if(!orders.length){c.innerHTML='<p style="font-size:13px;color:#b4b2a9;text-align:center;padding-top:1rem;">Sin órdenes.</p>';return;}
-  orders.forEach(o=>{ if((o.estado==="completado"||o.estado==="recibido")&&timers[o.id]){clearInterval(timers[o.id]);delete timers[o.id];} });
+  orders.forEach(o=>{
+    if((o.estado==="completado"||o.estado==="recibido"||o.estado==="cancelado")&&timers[o.id]){
+      clearInterval(timers[o.id]);delete timers[o.id];
+    }
+  });
   c.innerHTML=orders.map(o=>{
     const t=o.timestamp?new Date(o.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
-    const txt=o.items?o.items.map(it=>`${it.producto} ×${it.cantidad}`).join(", "):`${o.producto||""} ×${o.cantidad||""}`;
-    if(o.estado==="completado"||o.estado==="recibido") return `<div class="oc-card done"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#0F6E56;font-weight:500">✓ Despachado</div></div>`;
+    const txt=o.items?o.items.map(it=>`${window.shortProd(it.producto)} ×${it.cantidad}`).join(", "):`${window.shortProd(o.producto)||""} ×${o.cantidad||""}`;
+    const recipLabel=o.destinatarioFinal==="DON_TITO"?" · para Don Tito":" · para Karina";
+    if(o.estado==="completado"||o.estado==="recibido") return `<div class="oc-card done"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#0F6E56;font-weight:500">✓ Despachado${recipLabel}</div></div>`;
+    if(o.estado==="cancelado") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Pedido cancelado${o.razonCancelacion?" — "+o.razonCancelacion:""}</div></div>`;
     if(o.estado==="vencido") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Tiempo vencido</div></div>`;
     if(!timers[o.id]) window.startAutoTimer(o.id,o.timestamp,timers,ACCENT,async(oid)=>{
       await updateDoc(doc(db,"pedidos",oid),{estado:"vencido"});
-      await addDoc(collection(db,"penalizaciones"),{empresa:ID,motivo:"Tiempo vencido",detalle:"OC de Yichang Comercial no despachada en 3 min",timestamp:serverTimestamp()});
-      window.showToast("⏰","Tiempo vencido","OC de Yichang Comercial no despachada en 3 min");
+      await addDoc(collection(db,"penalizaciones"),{empresa:ID,motivo:"Tiempo vencido",detalle:"Orden de Pedido de Yichang Comercial no despachada en 3 min",timestamp:serverTimestamp()});
+      window.showToast("⏰","Tiempo vencido","Orden de Pedido no despachada en 3 min");
     });
     return `<div class="oc-card active"><div class="oc-prod">📦 ${txt}</div>
-      <div class="oc-meta">Yichang Comercial · ${t}</div>
+      <div class="oc-meta">Yichang Comercial · ${t}${recipLabel}</div>
       <div class="oc-timer-num" id="tmr-${o.id}" style="color:${ACCENT}">3:00</div>
       <p style="font-size:11px;color:#5f5e5a;margin-top:5px;">Registra el despacho para detener.</p>
     </div>`;
   }).join("");
 }
 
+function itemsMatch(pedidoItems,dispatchedItems){
+  if(!pedidoItems||pedidoItems.length!==dispatchedItems.length) return false;
+  const map={};
+  for(const it of pedidoItems) map[it.producto]=(map[it.producto]||0)+it.cantidad;
+  for(const it of dispatchedItems){
+    if(map[it.p]===undefined||map[it.p]<it.q) return false;
+    map[it.p]-=it.q;
+  }
+  return Object.values(map).every(v=>v===0);
+}
+
+/* Flags de "forzar envío" — segundo clic permite enviar aunque no coincida */
+let forceSalida = false, forceSalidaDT = false;
+const _origOpenS = mSalida.open.bind(mSalida);
+mSalida.open = function(){ forceSalida=false; _origOpenS(); };
+const _origOpenDT = mSalidaDonTito.open.bind(mSalidaDonTito);
+mSalidaDonTito.open = function(){ forceSalidaDT=false; _origOpenDT(); };
+
 window.confirmarSalida=async function(){
   const items=mSalida.getItems();
   if(!items.length){mSalida.alert("Agrega al menos un producto.",true);return;}
   const ns={...stock};
-  for(const it of items){if((ns[it.p]||0)<it.q){mSalida.alert(`Stock insuficiente: ${it.p} (tienes ${ns[it.p]||0}).`,true);return;} ns[it.p]-=it.q;}
+  for(const it of items){if((ns[it.p]||0)<it.q){mSalida.alert(`Stock insuficiente: ${window.shortProd(it.p)} (tienes ${ns[it.p]||0}).`,true);return;} ns[it.p]-=it.q;}
+
+  // Validar contra la OP MÁS ANTIGUA pendiente para Karina
+  const pend=await getDocs(query(collection(db,"pedidos"),where("destino","==",ID),where("estado","==","pendiente"),orderBy("timestamp","asc")));
+  const karinaPeds = pend.docs.filter(d=>(d.data().destinatarioFinal||"KARINA_SAC")==="KARINA_SAC");
+  const oldest = karinaPeds[0];
+  if(oldest && !forceSalida){
+    if(!itemsMatch(oldest.data().items, items)){
+      const expected = oldest.data().items.map(it=>`${window.shortProd(it.producto)} ×${it.cantidad}`).join(", ");
+      const sending  = items.map(it=>`${window.shortProd(it.p)} ×${it.q}`).join(", ");
+      mSalida.alert(`⚠ Ese no es el pedido correcto que te pidieron. La OP más antigua para Karina pide: ${expected}. Tú estás enviando: ${sending}. Recuerda: si tienes varias OPs, primero la más antigua. Haz clic en "Confirmar" otra vez para enviar igualmente (no contará).`, true);
+      forceSalida = true;
+      return;
+    }
+  }
+  forceSalida = false;
+
   await setDoc(doc(db,"stocks",ID),ns);
-  const kRef=doc(db,"stocks","KARINA_SAC"); const kSnap=await getDoc(kRef);
-  const ks=kSnap.exists()?kSnap.data():{"Caja Roja":8,"Caja Azul":4,"Caja Rosada":12,"Caja Blanca":16,"Caja Amarilla":32};
   for(const it of items){
-    ks[it.p]=(ks[it.p]||0)+it.q;
     await addDoc(collection(db,"movimientos"),{empresa:ID,tipo:"transf-salida",producto:it.p,cantidad:it.q,direccion:"salida",notas:mSalida.getNotes()||"Despachado a Karina S.A.C.",manual:true,timestamp:serverTimestamp()});
     await addDoc(collection(db,"llegadas"),{destino:"KARINA_SAC",producto:it.p,cantidad:it.q,origen:ID,estado:"pendiente",timestamp:serverTimestamp()});
   }
-  await setDoc(doc(db,"stocks","KARINA_SAC"),ks);
-  const pend=await getDocs(query(collection(db,"pedidos"),where("destino","==",ID),where("estado","==","pendiente"),orderBy("timestamp","asc"),limit(1)));
-  if(!pend.empty){const oid=pend.docs[0].id;await updateDoc(pend.docs[0].ref,{estado:"completado"});if(timers[oid]){clearInterval(timers[oid]);delete timers[oid];}}
+  // NO auto-completar la OP. Yichang Comercial debe presionar STOP manualmente.
   mSalida.close();
+};
+
+window.confirmarSalidaDonTito=async function(){
+  const items=mSalidaDonTito.getItems();
+  if(!items.length){mSalidaDonTito.alert("Agrega al menos un producto.",true);return;}
+  const ns={...stock};
+  for(const it of items){if((ns[it.p]||0)<it.q){mSalidaDonTito.alert(`Stock insuficiente: ${window.shortProd(it.p)} (tienes ${ns[it.p]||0}).`,true);return;} ns[it.p]-=it.q;}
+
+  // Validar contra la OP MÁS ANTIGUA pendiente para Don Tito
+  const pend=await getDocs(query(collection(db,"pedidos"),where("destino","==",ID),where("estado","==","pendiente"),orderBy("timestamp","asc")));
+  const ditoPeds = pend.docs.filter(d=>d.data().destinatarioFinal==="DON_TITO");
+  const oldest = ditoPeds[0];
+  if(oldest && !forceSalidaDT){
+    if(!itemsMatch(oldest.data().items, items)){
+      const expected = oldest.data().items.map(it=>`${window.shortProd(it.producto)} ×${it.cantidad}`).join(", ");
+      const sending  = items.map(it=>`${window.shortProd(it.p)} ×${it.q}`).join(", ");
+      mSalidaDonTito.alert(`⚠ Ese no es el pedido correcto que te pidieron. La OP más antigua para Don Tito pide: ${expected}. Tú estás enviando: ${sending}. Si tienes varias OPs, primero la más antigua. Haz clic en "Confirmar" otra vez para enviar igualmente (no contará).`, true);
+      forceSalidaDT = true;
+      return;
+    }
+  }
+  forceSalidaDT = false;
+
+  await setDoc(doc(db,"stocks",ID),ns);
+  for(const it of items){
+    await addDoc(collection(db,"movimientos"),{empresa:ID,tipo:"salida-don-tito",producto:it.p,cantidad:it.q,direccion:"salida",notas:mSalidaDonTito.getNotes()||"Despachado a Don Tito",manual:true,timestamp:serverTimestamp()});
+  }
+  // NO auto-completar. Yichang Comercial debe presionar STOP manualmente.
+  mSalidaDonTito.close();
 };
 
 window.confirmarLlegada=async function(){
@@ -245,8 +339,9 @@ window.confirmarLlegada=async function(){
   mLlegada.close();
 };
 
-window.marcarReg=async(id)=>{ await updateDoc(doc(db,"llegadas",id),{estado:"registrado"}); };
 window.confirmarLlegadaPanel=async(id)=>{ await updateDoc(doc(db,"llegadas",id),{estado:"confirmada"}); };
+// NOTA: marcarReg eliminado. El stock NUNCA se carga automáticamente desde el panel.
+// La única forma de sumar al inventario es a través del modal "Registrar llegada de Trimarine".
 </script>
 </body>
 </html>

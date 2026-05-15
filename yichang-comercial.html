@@ -43,12 +43,13 @@
   <div class="info-box">Sin almacén propio — coordina pedidos de Karina con Yichang CD y Trimarine.</div>
 
   <div class="oc-trigger-bar">
-    <button class="btn-oc primary" onclick="openOC('YICHANG_CD')">+ OC a Yichang CD</button>
+    <button class="btn-oc primary" onclick="openOC('YICHANG_CD')">+ Orden de Pedido a Yichang CD</button>
     <button class="btn-oc primary" onclick="openOC('TRIMARINE')">+ OC a Trimarine</button>
   </div>
 
   <div class="tabs">
     <button class="tab active" onclick="switchTab('movimientos',this)">Historial de órdenes</button>
+    <button class="tab" onclick="switchTab('movYCD',this)">Últimos movimientos</button>
     <button class="tab" onclick="switchTab('penalizaciones',this)">
       Penalizaciones <div class="pen-tab-badge" id="penBadge">0</div>
     </button>
@@ -66,9 +67,9 @@
       </div>
       <div>
         <div class="right-block">
-          <p class="section-title">OC a Yichang CD — mi timer</p>
-          <p style="font-size:11px;color:#888780;margin-bottom:8px;">STOP cuando Yichang CD confirme el despacho a Karina.</p>
-          <div id="misOCaYCD"><p style="font-size:13px;color:#b4b2a9;">Sin OC.</p></div>
+          <p class="section-title">Orden de Pedido a Yichang CD — mi timer</p>
+          <p style="font-size:11px;color:#888780;margin-bottom:8px;">STOP cuando Yichang CD confirme el despacho.</p>
+          <div id="misOCaYCD"><p style="font-size:13px;color:#b4b2a9;">Sin órdenes.</p></div>
         </div>
         <div class="right-block">
           <p class="section-title">OC a Trimarine — mi timer</p>
@@ -76,6 +77,16 @@
           <div id="misOCaTrimarine"><p style="font-size:13px;color:#b4b2a9;">Sin OC.</p></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-movYCD">
+    <p style="font-size:12px;color:#888780;margin-bottom:8px;">Movimientos de Yichang CD en tiempo real. Úsalos para saber cuándo presionar STOP en tus OPs.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Hora</th><th>Tipo</th><th>Producto</th><th>Cantidad (uds)</th></tr></thead>
+        <tbody id="histYCDBody"><tr><td colspan="4" style="text-align:center;padding:1.5rem;color:#b4b2a9;">Sin movimientos.</td></tr></tbody>
+      </table>
     </div>
   </div>
 
@@ -89,18 +100,25 @@
 <!-- Panel derecho: pedidos de Karina (timer AUTO) -->
 <div class="orders-panel">
   <p class="section-title" style="margin-bottom:6px">Pedidos de Karina S.A.C.</p>
-  <p style="font-size:11px;color:#888780;margin-bottom:10px;">Timer automático — se detiene cuando Yichang CD despacha a Karina.</p>
+  <p style="font-size:11px;color:#888780;margin-bottom:10px;">Timer automático — se detiene cuando se atiende el pedido.</p>
   <div id="pedidosKarina"><p style="font-size:13px;color:#b4b2a9;text-align:center;padding-top:1rem;">Sin pedidos.</p></div>
 </div>
 
-<!-- Modal OC (destino dinámico) -->
+<!-- Modal Orden de Pedido / OC (destino dinámico) -->
 <div class="modal-overlay" id="mOC">
   <div class="modal">
     <div class="modal-header">
-      <div><div class="modal-title" id="mOCTitle">Nueva OC</div><div class="modal-sub">El timer empieza al enviar</div></div>
+      <div><div class="modal-title" id="mOCTitle">Nueva orden</div><div class="modal-sub">El timer empieza al enviar</div></div>
       <button class="modal-close" onclick="window.__m_mOC.close()">×</button>
     </div>
     <div class="modal-body">
+      <div class="modal-field" id="destFinalField" style="display:none">
+        <label class="modal-label">Para (destinatario final)</label>
+        <select id="destinatarioFinalOP" class="modal-input">
+          <option value="KARINA_SAC">Karina S.A.C.</option>
+          <option value="DON_TITO">Don Tito</option>
+        </select>
+      </div>
       <div class="modal-field">
         <label class="modal-label">Productos solicitados</label>
         <div class="col-labels"><span>Producto</span><span>Cantidad (uds)</span><span></span></div>
@@ -115,7 +133,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="window.__m_mOC.close()">Cancelar</button>
-      <button class="btn primary" onclick="confirmarOC()">Enviar OC →</button>
+      <button class="btn primary" id="btnEnviarOC" onclick="confirmarOC()">Enviar →</button>
     </div>
   </div>
 </div>
@@ -143,7 +161,10 @@ const mOC = window.createModal("mOC","rowsOC","notasOC","alertOC");
 
 window.openOC=function(dest){
   currentDest=dest;
-  document.getElementById("mOCTitle").textContent=`Nueva OC → ${dest==="YICHANG_CD"?"Yichang CD":"Trimarine"}`;
+  const isYCD=dest==="YICHANG_CD";
+  document.getElementById("mOCTitle").textContent=isYCD?"Nueva Orden de Pedido → Yichang CD":"Nueva OC → Trimarine";
+  document.getElementById("btnEnviarOC").textContent=isYCD?"Enviar Orden de Pedido →":"Enviar OC →";
+  document.getElementById("destFinalField").style.display=isYCD?"block":"none";
   mOC.open();
 };
 
@@ -151,15 +172,30 @@ onSnapshot(doc(db,"stocks","YICHANG_CD"),s=>{ if(s.exists()){ ycdStock=s.data();
 onSnapshot(query(collection(db,"pedidos"),where("destino","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));renderPedidosKarina(r); });
 onSnapshot(query(collection(db,"pedidos"),where("origen","==",ID),orderBy("timestamp","desc")),s=>{
   const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));
-  renderMisOC(r.filter(o=>o.destino==="YICHANG_CD"),"misOCaYCD",timersYCD,"YICHANG_CD","Yichang CD no despachó OC en 3 min","tmr-y-","btn-y-");
-  renderMisOC(r.filter(o=>o.destino==="TRIMARINE"),"misOCaTrimarine",timersTri,"TRIMARINE","Trimarine no despachó OC en 3 min","tmr-t-","btn-t-");
+  renderMisOC(r.filter(o=>o.destino==="YICHANG_CD"),"misOCaYCD",timersYCD,"YICHANG_CD","Yichang CD no despachó en 3 min","btn-y-");
+  renderMisOC(r.filter(o=>o.destino==="TRIMARINE"),"misOCaTrimarine",timersTri,"TRIMARINE","Trimarine no despachó OC en 3 min","btn-t-");
   renderHist(r);
 });
+// Movimientos de Yichang CD para que Yichang Comercial sepa cuándo dar STOP
+onSnapshot(query(collection(db,"movimientos"),where("empresa","==","YICHANG_CD"),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));renderHistYCD(r.filter(x=>x.manual)); });
 onSnapshot(query(collection(db,"penalizaciones"),where("empresa","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));penCount=r.length;window.renderPens(r,"YICHANG COMERCIAL"); });
 window.renderHeader(ycdStock,YCDLIMIT,ACCENT);
 
-const stLabel={pendiente:"⏳ Pendiente",completado:"✓",recibido:"✓",vencido:"✗ Vencido"};
-const stColor={pendiente:"#BA7517",completado:"#0F6E56",recibido:"#0F6E56",vencido:"#A32D2D"};
+const tiposYCD={"transf-salida":"Salida → Karina","salida-don-tito":"Salida → Don Tito","transf-entrada":"Entrada ← Trimarine"};
+function renderHistYCD(rows){
+  const b=document.getElementById("histYCDBody");
+  if(!b) return;
+  if(!rows.length){b.innerHTML='<tr><td colspan="4" style="text-align:center;padding:1.5rem;color:#b4b2a9;">Sin movimientos.</td></tr>';return;}
+  b.innerHTML=rows.map(r=>`<tr>
+    <td style="color:#888780;white-space:nowrap">${r.timestamp?new Date(r.timestamp.toDate()).toLocaleTimeString("es-PE"):"—"}</td>
+    <td><span class="badge ${r.tipo}">${tiposYCD[r.tipo]||r.tipo}</span></td>
+    <td>${window.shortProd(r.producto)}</td>
+    <td style="font-weight:500;color:${r.direccion==="salida"?"#A32D2D":"#0F6E56"}">${r.direccion==="salida"?"-":"+"}${r.cantidad} uds</td>
+  </tr>`).join("");
+}
+
+const stLabel={pendiente:"⏳ Pendiente",completado:"✓ Completado",recibido:"✓ Completado",vencido:"✗ Vencido",cancelado:"✗ Cancelado"};
+const stColor={pendiente:"#BA7517",completado:"#0F6E56",recibido:"#0F6E56",vencido:"#A32D2D",cancelado:"#A32D2D"};
 const destLabel={YICHANG_CD:"Yichang CD",TRIMARINE:"Trimarine"};
 
 function renderHist(rows){
@@ -167,7 +203,7 @@ function renderHist(rows){
   if(!rows.length){b.innerHTML='<tr><td colspan="4" style="text-align:center;padding:1.5rem;color:#b4b2a9;">Sin órdenes.</td></tr>';return;}
   b.innerHTML=rows.map(r=>{
     const t=r.timestamp?new Date(r.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
-    const txt=r.items?r.items.map(it=>`${it.producto} ×${it.cantidad}`).join(", "):"-";
+    const txt=r.items?r.items.map(it=>`${window.shortProd(it.producto)} ×${it.cantidad}`).join(", "):"-";
     return`<tr>
       <td style="color:#888780;white-space:nowrap">${t}</td>
       <td>${destLabel[r.destino]||r.destino||"—"}</td>
@@ -180,12 +216,17 @@ function renderHist(rows){
 function renderPedidosKarina(orders){
   const c=document.getElementById("pedidosKarina");
   if(!orders.length){c.innerHTML='<p style="font-size:13px;color:#b4b2a9;text-align:center;padding-top:1rem;">Sin pedidos.</p>';return;}
-  orders.forEach(o=>{ if((o.estado==="completado"||o.estado==="recibido")&&timersKarina[o.id]){clearInterval(timersKarina[o.id]);delete timersKarina[o.id];} });
+  orders.forEach(o=>{
+    if((o.estado==="completado"||o.estado==="recibido"||o.estado==="cancelado")&&timersKarina[o.id]){
+      clearInterval(timersKarina[o.id]);delete timersKarina[o.id];
+    }
+  });
   c.innerHTML=orders.map(o=>{
     const t=o.timestamp?new Date(o.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
-    const txt=o.items?o.items.map(it=>`${it.producto} ×${it.cantidad}`).join(", "):`${o.producto||""} ×${o.cantidad||""}`;
+    const txt=o.items?o.items.map(it=>`${window.shortProd(it.producto)} ×${it.cantidad}`).join(", "):`${window.shortProd(o.producto)||""} ×${o.cantidad||""}`;
     if(o.estado==="completado"||o.estado==="recibido") return `<div class="oc-card done"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#0F6E56;font-weight:500">✓ Atendido</div></div>`;
     if(o.estado==="vencido") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Vencido</div></div>`;
+    if(o.estado==="cancelado") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Cancelado por Karina${o.razonCancelacion?" — "+o.razonCancelacion:""}</div></div>`;
     if(!timersKarina[o.id]) window.startAutoTimer(o.id,o.timestamp,timersKarina,ACCENT,async(oid)=>{
       await updateDoc(doc(db,"pedidos",oid),{estado:"vencido"});
       await addDoc(collection(db,"penalizaciones"),{empresa:ID,motivo:"Tiempo vencido",detalle:"Pedido de Karina no atendido en 3 min",timestamp:serverTimestamp()});
@@ -193,29 +234,27 @@ function renderPedidosKarina(orders){
     });
     return `<div class="oc-card active"><div class="oc-prod">📦 ${txt}</div>
       <div class="oc-meta">Karina S.A.C. · ${t}</div>
-      <div class="oc-timer-num" id="tmr-k-${o.id}" style="color:${ACCENT}">3:00</div>
-      <p style="font-size:11px;color:#5f5e5a;margin-top:5px;">Se detiene cuando Yichang CD despacha a Karina.</p>
+      <div class="oc-timer-num" id="tmr-${o.id}" style="color:${ACCENT}">3:00</div>
+      <p style="font-size:11px;color:#5f5e5a;margin-top:5px;">Se detiene cuando se atiende el pedido.</p>
     </div>`;
   }).join("");
-  // override timer id for karina timers
-  orders.forEach(o=>{
-    if(o.estado==="pendiente"&&!timersKarina[o.id]){
-      // fix tmr prefix
-      const el=document.getElementById("tmr-k-"+o.id);
-      if(el) el.id="tmr-"+o.id; // normalize
-    }
-  });
 }
 
-function renderMisOC(orders,containerId,timerMap,penEmpresa,penDetalle,tmrPre,btnPre){
+function renderMisOC(orders,containerId,timerMap,penEmpresa,penDetalle,btnPre){
   const c=document.getElementById(containerId);
-  if(!orders.length){c.innerHTML='<p style="font-size:13px;color:#b4b2a9;">Sin OC.</p>';return;}
-  orders.forEach(o=>{ if((o.estado==="completado"||o.estado==="recibido")&&timerMap[o.id]){clearInterval(timerMap[o.id]);delete timerMap[o.id];} });
+  if(!orders.length){c.innerHTML='<p style="font-size:13px;color:#b4b2a9;">Sin órdenes.</p>';return;}
+  orders.forEach(o=>{
+    if((o.estado==="completado"||o.estado==="recibido"||o.estado==="cancelado")&&timerMap[o.id]){
+      clearInterval(timerMap[o.id]);delete timerMap[o.id];
+    }
+  });
   c.innerHTML=orders.map(o=>{
     const t=o.timestamp?new Date(o.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
-    const txt=o.items?o.items.map(it=>`${it.producto} ×${it.cantidad}`).join(", "):`${o.producto||""} ×${o.cantidad||""}`;
+    const txt=o.items?o.items.map(it=>`${window.shortProd(it.producto)} ×${it.cantidad}`).join(", "):`${window.shortProd(o.producto)||""} ×${o.cantidad||""}`;
+    const recipLabel=o.destinatarioFinal==="DON_TITO"?" · para Don Tito":o.destinatarioFinal==="KARINA_SAC"?" · para Karina":"";
     if(o.estado==="completado"||o.estado==="recibido") return `<div class="oc-card done"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#0F6E56;font-weight:500">✓ Confirmado</div></div>`;
     if(o.estado==="vencido") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Vencido — pen. ${destLabel[penEmpresa]||penEmpresa}</div></div>`;
+    if(o.estado==="cancelado") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Cancelado${o.razonCancelacion?" — "+o.razonCancelacion:""}</div></div>`;
     if(!timerMap[o.id]) window.startStopTimer(o.id,o.timestamp,timerMap,btnPre,ACCENT,async(oid)=>{
       const btn=document.getElementById(btnPre+oid);if(btn)btn.disabled=true;
       await updateDoc(doc(db,"pedidos",oid),{estado:"vencido"});
@@ -224,26 +263,48 @@ function renderMisOC(orders,containerId,timerMap,penEmpresa,penDetalle,tmrPre,bt
     });
     return `<div class="oc-card active">
       <div class="oc-prod">⏳ ${txt}</div>
-      <div class="oc-meta">${t}</div>
-      <div class="oc-timer-num" id="${tmrPre}${o.id}" style="color:${ACCENT}">3:00</div>
-      <button class="btn-stop" id="${btnPre}${o.id}" onclick="detenerStop('${o.id}','${tmrPre}','${btnPre}',window.__timerMap_${containerId})">■ STOP — Confirmado</button>
+      <div class="oc-meta">${t}${recipLabel}</div>
+      <div class="oc-timer-num" id="tmr-${o.id}" style="color:${ACCENT}">3:00</div>
+      <button class="btn-stop" id="${btnPre}${o.id}" onclick="detenerStop('${o.id}','${btnPre}',window.__timerMap_${containerId})">■ STOP — Confirmado</button>
+      <button class="btn-cancel" onclick="cancelarOC('${o.id}',window.__timerMap_${containerId})">✕ Cancelar pedido</button>
     </div>`;
   }).join("");
   window[`__timerMap_${containerId}`]=timerMap;
 }
 
-window.detenerStop=async function(id,tmrPre,btnPre,map){
+window.detenerStop=async function(id,btnPre,map){
   if(map&&map[id]){clearInterval(map[id]);delete map[id];}
   await updateDoc(doc(db,"pedidos",id),{estado:"recibido"});
-  const el=document.getElementById(tmrPre+id);if(el){el.textContent="✓";el.style.color="#0F6E56";}
+  const el=document.getElementById("tmr-"+id);if(el){el.textContent="✓";el.style.color="#0F6E56";}
   const btn=document.getElementById(btnPre+id);if(btn){btn.disabled=true;btn.textContent="✓ Confirmado";}
+};
+
+window.cancelarOC=async function(id,map){
+  const razon=prompt("¿Razón de cancelación?");
+  if(razon===null) return;
+  if(!razon.trim()){window.showToast("⚠","Sin razón","Por favor ingresa una razón.");return;}
+  if(map&&map[id]){clearInterval(map[id]);delete map[id];}
+  await updateDoc(doc(db,"pedidos",id),{estado:"cancelado",razonCancelacion:razon.trim()});
+  window.showToast("✓","Pedido cancelado","Cancelado: "+razon.trim());
 };
 
 window.confirmarOC=async function(){
   const items=mOC.getItems();
   if(!items.length){mOC.alert("Agrega al menos un producto.",true);return;}
-  await addDoc(collection(db,"pedidos"),{destino:currentDest,tipo:"orden-compra",items:items.map(it=>({producto:it.p,cantidad:it.q})),origen:ID,estado:"pendiente",timestamp:serverTimestamp()});
-  for(const it of items) await addDoc(collection(db,"movimientos"),{empresa:ID,tipo:"orden-compra",producto:it.p,cantidad:it.q,notas:mOC.getNotes()||`OC a ${currentDest}`,timestamp:serverTimestamp()});
+  const isYCD=currentDest==="YICHANG_CD";
+  const destFinal=isYCD?(document.getElementById("destinatarioFinalOP")?.value||"KARINA_SAC"):null;
+  const pedidoData={
+    destino:currentDest,
+    tipo:isYCD?"orden-pedido":"orden-compra",
+    items:items.map(it=>({producto:it.p,cantidad:it.q})),
+    origen:ID,
+    estado:"pendiente",
+    timestamp:serverTimestamp()
+  };
+  if(destFinal) pedidoData.destinatarioFinal=destFinal;
+  await addDoc(collection(db,"pedidos"),pedidoData);
+  const tipoLabel=isYCD?"Orden de Pedido a Yichang CD":"OC a Trimarine";
+  for(const it of items) await addDoc(collection(db,"movimientos"),{empresa:ID,tipo:isYCD?"orden-pedido":"orden-compra",producto:it.p,cantidad:it.q,notas:mOC.getNotes()||tipoLabel,timestamp:serverTimestamp()});
   mOC.close();
 };
 </script>

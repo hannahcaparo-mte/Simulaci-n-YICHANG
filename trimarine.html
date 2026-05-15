@@ -54,7 +54,7 @@
   <div class="tab-content active" id="tab-movimientos">
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Hora</th><th>Producto</th><th>Cantidad (uds)</th><th>Notas</th></tr></thead>
+        <thead><tr><th>Hora</th><th>Tipo</th><th>Producto</th><th>Cantidad (uds)</th></tr></thead>
         <tbody id="histBody"><tr><td colspan="4" style="text-align:center;padding:1.5rem;color:#b4b2a9;">Sin movimientos.</td></tr></tbody>
       </table>
     </div>
@@ -132,20 +132,25 @@ function renderHist(rows){
   if(!rows.length){b.innerHTML='<tr><td colspan="4" style="text-align:center;padding:1.5rem;color:#b4b2a9;">Sin movimientos.</td></tr>';return;}
   b.innerHTML=rows.map(r=>`<tr>
     <td style="color:#888780;white-space:nowrap">${r.timestamp?new Date(r.timestamp.toDate()).toLocaleTimeString("es-PE"):"—"}</td>
-    <td>${r.producto||"—"}</td>
+    <td><span class="badge transf-salida">Salida → Yichang CD</span></td>
+    <td>${window.shortProd(r.producto)||"—"}</td>
     <td style="font-weight:500;color:#A32D2D">-${r.cantidad||0} uds</td>
-    <td style="color:#888780;font-size:12px">${r.notas||""}</td>
   </tr>`).join("");
 }
 
 function renderOrders(orders){
   const c=document.getElementById("ordersContainer");
   if(!orders.length){c.innerHTML='<p style="font-size:13px;color:#b4b2a9;text-align:center;padding-top:1rem;">Sin órdenes.</p>';return;}
-  orders.forEach(o=>{ if((o.estado==="completado"||o.estado==="recibido")&&timers[o.id]){clearInterval(timers[o.id]);delete timers[o.id];} });
+  orders.forEach(o=>{
+    if((o.estado==="completado"||o.estado==="recibido"||o.estado==="cancelado")&&timers[o.id]){
+      clearInterval(timers[o.id]);delete timers[o.id];
+    }
+  });
   c.innerHTML=orders.map(o=>{
     const t=o.timestamp?new Date(o.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
-    const txt=o.items?o.items.map(it=>`${it.producto} ×${it.cantidad}`).join(", "):`${o.producto||""} ×${o.cantidad||""}`;
+    const txt=o.items?o.items.map(it=>`${window.shortProd(it.producto)} ×${it.cantidad}`).join(", "):`${window.shortProd(o.producto)||""} ×${o.cantidad||""}`;
     if(o.estado==="completado"||o.estado==="recibido") return `<div class="oc-card done"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#0F6E56;font-weight:500">✓ Despachado</div></div>`;
+    if(o.estado==="cancelado") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Pedido cancelado${o.razonCancelacion?" — "+o.razonCancelacion:""}</div></div>`;
     if(o.estado==="vencido") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Tiempo vencido</div></div>`;
     if(!timers[o.id]) window.startAutoTimer(o.id,o.timestamp,timers,ACCENT,async(oid)=>{
       await updateDoc(doc(db,"pedidos",oid),{estado:"vencido"});
@@ -160,23 +165,54 @@ function renderOrders(orders){
   }).join("");
 }
 
+function itemsMatch(pedidoItems,dispatchedItems){
+  if(!pedidoItems||pedidoItems.length!==dispatchedItems.length) return false;
+  const map={};
+  for(const it of pedidoItems) map[it.producto]=(map[it.producto]||0)+it.cantidad;
+  for(const it of dispatchedItems){
+    if(map[it.p]===undefined||map[it.p]<it.q) return false;
+    map[it.p]-=it.q;
+  }
+  return Object.values(map).every(v=>v===0);
+}
+
+/* Flag de "forzar envío" — segundo clic permite enviar aunque no coincida con la OC más antigua */
+let forceDespacho = false;
+const _origOpen = mDespacho.open.bind(mDespacho);
+mDespacho.open = function(){ forceDespacho=false; _origOpen(); };
+
 window.confirmarDespacho=async function(){
   const items=mDespacho.getItems();
   if(!items.length){mDespacho.alert("Agrega al menos un producto.",true);return;}
   const ns={...stock};
-  for(const it of items){if((ns[it.p]||0)<it.q){mDespacho.alert(`Stock insuficiente: ${it.p} (tienes ${ns[it.p]||0}).`,true);return;} ns[it.p]-=it.q;}
+  for(const it of items){if((ns[it.p]||0)<it.q){mDespacho.alert(`Stock insuficiente: ${window.shortProd(it.p)} (tienes ${ns[it.p]||0}).`,true);return;} ns[it.p]-=it.q;}
+
+  // Validación: el despacho debe coincidir con la OC MÁS ANTIGUA pendiente.
+  // Si no coincide, primer clic = advertencia, segundo clic = enviar igualmente (no contará).
+  const pend = await getDocs(query(collection(db,"pedidos"),where("destino","==",ID),where("estado","==","pendiente"),orderBy("timestamp","asc")));
+  const oldest = pend.docs[0];
+  let matchesOldest = false;
+  if(oldest){
+    matchesOldest = itemsMatch(oldest.data().items, items);
+    if(!matchesOldest && !forceDespacho){
+      const expected = oldest.data().items.map(it=>`${window.shortProd(it.producto)} ×${it.cantidad}`).join(", ");
+      const sending  = items.map(it=>`${window.shortProd(it.p)} ×${it.q}`).join(", ");
+      mDespacho.alert(`⚠ Ese no es el pedido correcto que te pidieron. La OC más antigua de Yichang Comercial pide: ${expected}. Tú estás enviando: ${sending}. Recuerda: si tienes varias OCs, primero atiende la más antigua. Haz clic en "Confirmar" otra vez para enviar de todos modos (no contará para completar esa OC).`, true);
+      forceDespacho = true;
+      return;
+    }
+  }
+  forceDespacho = false;
+
   await setDoc(doc(db,"stocks",ID),ns);
-  const yRef=doc(db,"stocks","YICHANG_CD"); const ySnap=await getDoc(yRef);
-  const ys=ySnap.exists()?ySnap.data():{"Caja Roja":16,"Caja Azul":8,"Caja Rosada":24,"Caja Blanca":32,"Caja Amarilla":24};
-  const YLIMIT=150; let yTotal=Object.values(ys).reduce((a,v)=>a+v,0);
   for(const it of items){
-    yTotal+=it.q; ys[it.p]=(ys[it.p]||0)+it.q;
     await addDoc(collection(db,"movimientos"),{empresa:ID,tipo:"orden-compra",producto:it.p,cantidad:it.q,direccion:"salida",notas:mDespacho.getNotes()||"Despachado a Yichang CD",manual:true,timestamp:serverTimestamp()});
     await addDoc(collection(db,"llegadas"),{destino:"YICHANG_CD",producto:it.p,cantidad:it.q,origen:ID,estado:"pendiente",timestamp:serverTimestamp()});
+    // Movimiento de entrada en el historial de Yichang CD (visible también en la pestaña "Últimos movimientos" de Yichang Comercial)
+    await addDoc(collection(db,"movimientos"),{empresa:"YICHANG_CD",tipo:"transf-entrada",producto:it.p,cantidad:it.q,direccion:"entrada",notas:"Llegada de Trimarine (pendiente de registrar en stock)",manual:true,timestamp:serverTimestamp()});
   }
-  await setDoc(doc(db,"stocks","YICHANG_CD"),ys);
-  const pend=await getDocs(query(collection(db,"pedidos"),where("destino","==",ID),where("estado","==","pendiente"),orderBy("timestamp","asc"),limit(1)));
-  if(!pend.empty){const oid=pend.docs[0].id;await updateDoc(pend.docs[0].ref,{estado:"completado"});if(timers[oid]){clearInterval(timers[oid]);delete timers[oid];}}
+  // NO se auto-completa la OC. Yichang Comercial debe presionar STOP manualmente
+  // cuando vea en su pestaña "Últimos movimientos" que el despacho coincide con su OC.
   mDespacho.close();
 };
 </script>

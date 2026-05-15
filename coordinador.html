@@ -32,8 +32,8 @@
   <div style="display:flex;align-items:center;gap:14px;">
     <img src="LOGO.png" style="height:40px;width:auto;" alt="CETLOG"/>
     <div>
-      <div class="topbar-title">🎯 Coordinador — Trimarine Supply Chain</div>
-      <div class="topbar-sub">Simulación cadena de suministros</div>
+      <div class="topbar-title">🎯 COORDINADOR — SUPPLY DEMO YICHANG</div>
+      <div class="topbar-sub">Simulación cadena de suministros - Información en tiempo real</div>
     </div>
   </div>
   <span id="connStatus" style="font-size:12px;color:#888780;">Conectando...</span>
@@ -41,13 +41,13 @@
 
 <div class="page">
 
-  <p class="section-title">Penalizaciones por empresa</p>
+  <p class="section-title">Penalizaciones</p>
   <div class="pen-grid" id="penGrid"></div>
 
   <div class="tabs">
-    <button class="tab active" onclick="switchTab('stocks')">Stocks (gráficos)</button>
-    <button class="tab" onclick="switchTab('historial')">Historial global</button>
-    <button class="tab" onclick="switchTab('penhistorial')">Historial penalizaciones</button>
+    <button class="tab active" onclick="switchTab('stocks')">Stocks disponibles</button>
+    <button class="tab" onclick="switchTab('historial')">Historial de movimientos</button>
+    <button class="tab" onclick="switchTab('penhistorial')">Historial  de penalizaciones</button>
   </div>
 
   <div class="tab-content active" id="tab-stocks">
@@ -57,7 +57,7 @@
   <div class="tab-content" id="tab-historial">
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Hora</th><th>Empresa</th><th>Tipo</th><th>Producto</th><th>Cantidad</th><th>Dirección</th><th>Notas</th></tr></thead>
+        <thead><tr><th>Hora</th><th>Agente</th><th>Tipo</th><th>Producto</th><th>Cantidad</th><th>Dirección</th><th>Notas</th></tr></thead>
         <tbody id="historialBody"><tr><td colspan="7" style="text-align:center;padding:2rem;color:#b4b2a9;">Sin movimientos.</td></tr></tbody>
       </table>
     </div>
@@ -66,7 +66,7 @@
   <div class="tab-content" id="tab-penhistorial">
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Hora</th><th>Empresa</th><th>Motivo</th><th>Detalle</th></tr></thead>
+        <thead><tr><th>Hora</th><th>Agente</th><th>Motivo</th><th>Detalle</th></tr></thead>
         <tbody id="penHistorialBody"><tr><td colspan="4" style="text-align:center;padding:2rem;color:#b4b2a9;">Sin penalizaciones.</td></tr></tbody>
       </table>
     </div>
@@ -123,7 +123,7 @@ function renderCharts(){
   const noStockRow=`<div class="company-row-nostock">
     <div style="flex:1">
       <div class="company-row-name">🏢 YICHANG COMERCIAL</div>
-      <div style="font-size:12px;color:#888780;margin-top:2px;">Sin almacén propio — coordina pedidos entre actores</div>
+     
     </div>
     <div id="ycom-pen" style="font-size:13px;color:#888780;"></div>
   </div>`;
@@ -150,7 +150,7 @@ function updateCharts(){
     const n=penalties["YICHANG_COM"]||0;
     yp.innerHTML=n>0
       ? `<span style="background:#FCEBEB;color:#A32D2D;padding:3px 10px;border-radius:8px;font-weight:500;">${n} penalización${n>1?"es":""}</span>`
-      : `<span style="background:#EAF3DE;color:#3B6D11;padding:3px 10px;border-radius:8px;">Sin penalizaciones</span>`;
+      : `<span style="background:#EAF3DE;color:#3B6D11;padding:3px 10px;border-radius:8px;">Almacén en YICHANG CD</span>`;
   }
 
   for(const [key,co] of Object.entries(STOCK_COS)){

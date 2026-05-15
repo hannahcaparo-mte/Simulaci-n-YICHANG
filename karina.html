@@ -197,7 +197,7 @@ window.openLlegada = () => mLlegada.open();
 onSnapshot(doc(db,"stocks",ID),s=>{ if(s.exists()){ stock=s.data(); renderHeader(); } });
 onSnapshot(query(collection(db,"movimientos"),where("empresa","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));renderHist(r.filter(x=>x.manual)); });
 onSnapshot(query(collection(db,"pedidos"),where("origen","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));renderMisOC(r); });
-onSnapshot(query(collection(db,"llegadas"),where("destino","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));window.renderLlegadasPanel(r,"Yichang CD","confirmarLlegadaPanel","marcarReg"); });
+onSnapshot(query(collection(db,"llegadas"),where("destino","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));window.renderLlegadasPanel(r,"Yichang CD","confirmarLlegadaPanel"); });
 onSnapshot(query(collection(db,"penalizaciones"),where("empresa","==",ID),orderBy("timestamp","desc")),s=>{ const r=[];s.forEach(d=>r.push({id:d.id,...d.data()}));penCount=r.length;window.renderPens(r,"KARINA S.A.C."); });
 
 function renderHeader(){
@@ -210,14 +210,14 @@ function renderHeader(){
   else b.className="alert-banner";
 }
 
-const tipos={"transf-salida":"Don Tito","transf-entrada":"Entrada","orden-compra":"OC"};
+const tipos={"transf-salida":"Salida → Don Tito","transf-entrada":"Entrada ← Yichang CD","orden-compra":"OC → Yichang Comercial"};
 function renderHist(rows){
   const b=document.getElementById("histBody");
   if(!rows.length){b.innerHTML='<tr><td colspan="4" style="text-align:center;padding:1.5rem;color:#b4b2a9;">Sin movimientos.</td></tr>';return;}
   b.innerHTML=rows.map(r=>`<tr>
     <td style="color:#888780;white-space:nowrap">${r.timestamp?new Date(r.timestamp.toDate()).toLocaleTimeString("es-PE"):"—"}</td>
     <td><span class="badge ${r.tipo}">${tipos[r.tipo]||r.tipo}</span></td>
-    <td>${r.producto}</td>
+    <td>${window.shortProd(r.producto)}</td>
     <td style="font-weight:500;color:${r.direccion==="salida"?"#A32D2D":"#0F6E56"}">${r.direccion==="salida"?"-":"+"}${r.cantidad} uds</td>
   </tr>`).join("");
 }
@@ -225,12 +225,17 @@ function renderHist(rows){
 function renderMisOC(orders){
   const c=document.getElementById("misOCemitidas");
   if(!orders.length){c.innerHTML='<p style="font-size:13px;color:#b4b2a9;">Sin OC emitidas.</p>';return;}
-  orders.forEach(o=>{ if((o.estado==="completado"||o.estado==="recibido")&&timers[o.id]){clearInterval(timers[o.id]);delete timers[o.id];} });
+  orders.forEach(o=>{
+    if((o.estado==="completado"||o.estado==="recibido"||o.estado==="cancelado")&&timers[o.id]){
+      clearInterval(timers[o.id]);delete timers[o.id];
+    }
+  });
   c.innerHTML=orders.map(o=>{
     const t=o.timestamp?new Date(o.timestamp.toDate()).toLocaleTimeString("es-PE"):"—";
-    const txt=o.items?o.items.map(it=>`${it.producto} ×${it.cantidad}`).join(", "):`${o.producto||""} ×${o.cantidad||""}`;
+    const txt=o.items?o.items.map(it=>`${window.shortProd(it.producto)} ×${it.cantidad}`).join(", "):`${window.shortProd(o.producto)||""} ×${o.cantidad||""}`;
     if(o.estado==="completado"||o.estado==="recibido") return `<div class="oc-card done"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#0F6E56;font-weight:500">✓ Recibido</div></div>`;
     if(o.estado==="vencido") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Vencido — pen. Yichang Comercial</div></div>`;
+    if(o.estado==="cancelado") return `<div class="oc-card vencido"><div class="oc-prod">${txt}</div><div class="oc-meta" style="color:#A32D2D;font-weight:500">✗ Cancelado${o.razonCancelacion?" — "+o.razonCancelacion:""}</div></div>`;
     if(!timers[o.id]) window.startStopTimer(o.id,o.timestamp,timers,"btn-",ACCENT,async(oid)=>{
       const btn=document.getElementById("btn-"+oid);if(btn)btn.disabled=true;
       await updateDoc(doc(db,"pedidos",oid),{estado:"vencido"});
@@ -242,6 +247,7 @@ function renderMisOC(orders){
       <div class="oc-meta">→ Yichang Comercial · ${t}</div>
       <div class="oc-timer-num" id="tmr-${o.id}" style="color:${ACCENT}">3:00</div>
       <button class="btn-stop" id="btn-${o.id}" onclick="detenerTimer('${o.id}')">■ STOP — Ya lo recibí</button>
+      <button class="btn-cancel" onclick="cancelarPedido('${o.id}')">✕ Cancelar pedido</button>
     </div>`;
   }).join("");
 }
@@ -253,11 +259,20 @@ window.detenerTimer=async function(id){
   const btn=document.getElementById("btn-"+id);if(btn){btn.disabled=true;btn.textContent="✓ Recibido";}
 };
 
+window.cancelarPedido=async function(id){
+  const razon=prompt("¿Razón de cancelación?");
+  if(razon===null) return;
+  if(!razon.trim()){window.showToast("⚠","Sin razón","Por favor ingresa una razón.");return;}
+  clearInterval(timers[id]);delete timers[id];
+  await updateDoc(doc(db,"pedidos",id),{estado:"cancelado",razonCancelacion:razon.trim()});
+  window.showToast("✓","Pedido cancelado","Cancelado: "+razon.trim());
+};
+
 window.confirmarSalida=async function(){
   const items=mSalida.getItems();
   if(!items.length){mSalida.alert("Agrega al menos un producto.",true);return;}
   const ns={...stock};
-  for(const it of items){if((ns[it.p]||0)<it.q){mSalida.alert(`Stock insuficiente: ${it.p} (tienes ${ns[it.p]||0}).`,true);return;} ns[it.p]-=it.q;}
+  for(const it of items){if((ns[it.p]||0)<it.q){mSalida.alert(`Stock insuficiente: ${window.shortProd(it.p)} (tienes ${ns[it.p]||0}).`,true);return;} ns[it.p]-=it.q;}
   await setDoc(doc(db,"stocks",ID),ns);
   for(const it of items) await addDoc(collection(db,"movimientos"),{empresa:ID,tipo:"transf-salida",producto:it.p,cantidad:it.q,direccion:"salida",notas:mSalida.getNotes()||"Salida a Don Tito",manual:true,timestamp:serverTimestamp()});
   mSalida.close();
@@ -291,8 +306,9 @@ window.confirmarLlegada=async function(){
   mLlegada.close();
 };
 
-window.marcarReg=async(id)=>{ await updateDoc(doc(db,"llegadas",id),{estado:"registrado"}); };
 window.confirmarLlegadaPanel=async(id)=>{ await updateDoc(doc(db,"llegadas",id),{estado:"confirmada"}); };
+// NOTA: marcarReg eliminado. El stock NUNCA se carga automáticamente desde el panel.
+// La única forma de sumar al inventario es a través del modal "Registrar llegada".
 </script>
 </body>
 </html>
